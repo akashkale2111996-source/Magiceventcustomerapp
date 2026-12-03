@@ -615,26 +615,6 @@
             📤 Submit Payment for Admin Approval
           </button>
         </div>
-
-        <div class="card" style="margin-top:15px">
-          <h3>📜 Payment History</h3>
-          <label>Booking Mobile Number
-            <input id="historyPhone" inputmode="tel" maxlength="10" placeholder="Enter 10-digit booking mobile number">
-          </label>
-          <button onclick="sendHistoryOtp()" class="secondary" style="width:100%;margin-top:8px">
-            📩 Send OTP
-          </button>
-          <div id="historyOtpStep" style="display:none;margin-top:10px">
-            <label>Enter OTP
-              <input id="historyOtp" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP">
-            </label>
-            <button onclick="verifyHistoryOtp()" style="width:100%;margin-top:8px">
-              🔐 Verify OTP &amp; View History
-            </button>
-          </div>
-          <div id="historyRecaptcha"></div>
-          <div id="paymentHistoryResults"></div>
-        </div>
       </div>
     </section>
 
@@ -678,7 +658,6 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 
   <script>
     window.addEventListener("load", () => {
@@ -689,7 +668,7 @@
     });
 
     const customerFirebaseConfig = {
-apiKey: "AIzaSyDOKaxY_kqS-SGGhVU-DWcerx8wmRYmJxk",
+      apiKey: "AIzaSyDOKaxY_kqS-SGGhVU-DWcerx8wmRYmJxk",
       authDomain: "magiceventsadmin.firebaseapp.com",
       projectId: "magiceventsadmin",
       storageBucket: "magiceventsadmin.firebasestorage.app",
@@ -701,7 +680,6 @@ apiKey: "AIzaSyDOKaxY_kqS-SGGhVU-DWcerx8wmRYmJxk",
     // If the Firebase script or internet connection is unavailable,
     // the Gallery and Services should still load normally.
     let customerDB = null;
-    let customerAuth = null;
 
     if (window.firebase && typeof firebase.firestore === "function") {
       try {
@@ -709,9 +687,6 @@ apiKey: "AIzaSyDOKaxY_kqS-SGGhVU-DWcerx8wmRYmJxk",
           firebase.initializeApp(customerFirebaseConfig);
         }
         customerDB = firebase.firestore();
-        if (typeof firebase.auth === "function") {
-          customerAuth = firebase.auth();
-        }
       } catch (error) {
         console.error("Firebase initialization error:", error);
       }
@@ -1502,137 +1477,6 @@ apiKey: "AIzaSyDOKaxY_kqS-SGGhVU-DWcerx8wmRYmJxk",
           button.disabled = false;
           button.textContent = "📤 Submit Payment for Admin Approval";
         }
-      }
-    }
-
-    let historyRecaptchaVerifier = null;
-    let historyConfirmationResult = null;
-    let verifiedHistoryPhone = "";
-
-    async function sendHistoryOtp() {
-      const phone = document.getElementById("historyPhone").value.trim();
-      const results = document.getElementById("paymentHistoryResults");
-      const otpStep = document.getElementById("historyOtpStep");
-      results.textContent = "";
-      otpStep.style.display = "none";
-
-      if (!/^\d{10}$/.test(phone)) {
-        alert("Enter a valid 10-digit Indian mobile number.");
-        return;
-      }
-      if (!customerAuth) {
-        alert("Firebase Authentication could not load. Refresh the page and try again.");
-        return;
-      }
-
-      try {
-        if (!historyRecaptchaVerifier) {
-          historyRecaptchaVerifier = new firebase.auth.RecaptchaVerifier(
-            "historyRecaptcha", { size: "invisible" }, customerAuth
-          );
-          await historyRecaptchaVerifier.render();
-        }
-        results.textContent = "Sending OTP…";
-        historyConfirmationResult = await customerAuth.signInWithPhoneNumber(
-          "+91" + phone, historyRecaptchaVerifier
-        );
-        results.textContent = "OTP sent. Check your SMS.";
-        otpStep.style.display = "block";
-      } catch (error) {
-        console.error("OTP send error:", error);
-        results.textContent = "Could not send OTP: " + (error.message || error.code);
-        if (historyRecaptchaVerifier) {
-          try { historyRecaptchaVerifier.clear(); } catch (e) {}
-          historyRecaptchaVerifier = null;
-        }
-      }
-    }
-
-    async function verifyHistoryOtp() {
-      const code = document.getElementById("historyOtp").value.trim();
-      const phone = document.getElementById("historyPhone").value.trim();
-      const results = document.getElementById("paymentHistoryResults");
-      if (!historyConfirmationResult) {
-        alert("First tap Send OTP.");
-        return;
-      }
-      if (!/^\d{6}$/.test(code)) {
-        alert("Enter the 6-digit OTP.");
-        return;
-      }
-      try {
-        results.textContent = "Verifying OTP…";
-        await historyConfirmationResult.confirm(code);
-        verifiedHistoryPhone = phone;
-        await loadPaymentHistory();
-      } catch (error) {
-        console.error("OTP verification error:", error);
-        results.textContent = "OTP verification failed. Check the code and try again.";
-      }
-    }
-
-    async function loadPaymentHistory() {
-      const results = document.getElementById("paymentHistoryResults");
-      results.innerHTML = "";
-      if (!customerAuth || !customerAuth.currentUser || !verifiedHistoryPhone) {
-        results.textContent = "Verify your mobile number with OTP first.";
-        return;
-      }
-      const signedInPhone = customerAuth.currentUser.phoneNumber || "";
-      if (signedInPhone !== "+91" + verifiedHistoryPhone) {
-        results.textContent = "Verified mobile number does not match. Send OTP again.";
-        return;
-      }
-      results.textContent = "Loading history…";
-      try {
-        const bookingSnapshot = await customerDB.collection("Bookings")
-          .where("Customer phone", "==", verifiedHistoryPhone).get();
-        if (bookingSnapshot.empty) {
-          results.textContent = "No booking/payment history found for this verified mobile number.";
-          return;
-        }
-        const entries = [];
-        bookingSnapshot.forEach((document) => {
-          const booking = document.data();
-          const history = booking["Payment History"] || [];
-          if (Array.isArray(history)) {
-            history.forEach((payment) => entries.push({
-              amount: Number(payment.amount || 0),
-              date: payment.date || "",
-              method: payment.method || "",
-              note: payment.note || "",
-              booking: booking["Event Type"] || booking.event || booking.Event || document.id
-            }));
-          }
-        });
-        if (!entries.length) {
-          results.textContent = "Booking found, but no confirmed payments recorded yet.";
-          return;
-        }
-        const total = entries.reduce((sum, payment) => sum + payment.amount, 0);
-        results.innerHTML = "";
-        entries.forEach((payment) => {
-          const card = document.createElement("div");
-          card.className = "card";
-          const amount = document.createElement("strong");
-          amount.textContent = "₹" + payment.amount.toLocaleString("en-IN");
-          const detail = document.createElement("p");
-          detail.textContent = "📅 " + (payment.date || "Date unavailable") +
-            "\n💳 " + (payment.method || "Method not recorded") +
-            "\n📝 " + payment.note + "\n" + payment.booking;
-          detail.style.whiteSpace = "pre-line";
-          detail.style.overflowWrap = "anywhere";
-          card.append(amount, detail);
-          results.appendChild(card);
-        });
-        const totalBox = document.createElement("div");
-        totalBox.className = "status";
-        totalBox.style.marginTop = "10px";
-        totalBox.textContent = "Total Paid: ₹" + total.toLocaleString("en-IN");
-        results.appendChild(totalBox);
-      } catch (error) {
-        console.error("Payment history error:", error);
-        results.textContent = "Could not load history. Check Firestore Rules and Customer phone field.";
       }
     }
 
