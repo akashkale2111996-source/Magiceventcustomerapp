@@ -1182,6 +1182,7 @@
 
       bookings.push(record);
       saveBookings(bookings);
+      return record;
     }
 
     function updateBookingStatus(id, status) {
@@ -1329,7 +1330,7 @@
       document.getElementById("editBookingModal").style.display = "none";
     }
 
-    document.getElementById("bookingForm").addEventListener("submit", (event) => {
+    document.getElementById("bookingForm").addEventListener("submit", async (event) => {
       event.preventDefault();
 
       const form = event.currentTarget;
@@ -1366,7 +1367,38 @@
         (videoUrl ? "\n🎥 Video Link: " + videoUrl : "") +
         "\n\nThank you! 🙏";
 
-      saveBookingRecord({
+      let firestoreBookingId = "";
+      try {
+        if (!customerDB) {
+          throw new Error("Booking service unavailable. Check your internet connection and try again.");
+        }
+
+        const bookingDoc = await customerDB.collection("Bookings").add({
+          "Customer name": name,
+          "Customer phone": phone,
+          "Event type": eventName,
+          "Event Date": date,
+          "Event Address": location,
+          "Customer Budget": budget,
+          "Total Amount": 0,
+          "Advance Amount": 0,
+          "Remaining Amount": 0,
+          "Payment History": [],
+          "Booking Status": "Pending",
+          "Additional Details": details,
+          "Gallery Photo Name": photoName,
+          "Gallery Photo URL": photoUrl,
+          "Gallery Video URL": videoUrl,
+          "Created At": firebase.firestore.FieldValue.serverTimestamp()
+        });
+        firestoreBookingId = bookingDoc.id;
+      } catch (error) {
+        console.error("Firestore booking save error:", error);
+        alert("Booking Admin App मध्ये पाठवता आली नाही: " + error.message + "\\nकृपया पुन्हा प्रयत्न करा. WhatsApp enquiry पाठवलेली नाही.");
+        return;
+      }
+
+      const savedRecord = saveBookingRecord({
         name,
         phone,
         event: eventName,
@@ -1376,10 +1408,12 @@
         details,
         photoName,
         photoUrl,
-        videoUrl
+        videoUrl,
+        firestoreBookingId
       });
 
       showSavedBookings();
+      alert("तुमची Booking Admin कडे पाठवली आहे! Booking ID: " + firestoreBookingId);
 
       window.open(
         "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(message),
@@ -1457,6 +1491,13 @@
           throw new Error("Payment service is unavailable. Please check your internet connection and try again.");
         }
 
+        let bookingId = "";
+        const matchingBookings = await customerDB.collection("Bookings")
+          .where("Customer phone", "==", customerPhone).get();
+        if (matchingBookings.size === 1) {
+          bookingId = matchingBookings.docs[0].id;
+        }
+
         await customerDB.collection("PendingPayments").add({
           amount,
           utr,
@@ -1464,6 +1505,7 @@
           note,
           customerName,
           customerPhone,
+          bookingId,
           status: "Pending",
           createdAt: firebase.firestore.FieldValue.serverTimestamp()
         });
@@ -1495,4 +1537,4 @@
     go("home");
   </script>
 </body>
-  </html>
+              </html>
