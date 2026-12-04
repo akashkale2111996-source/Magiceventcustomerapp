@@ -43,6 +43,7 @@ const firebaseConfig={
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore();
 let bookingCache=[];
+let bookingListener=null;
 
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
 function money(value){return Number(value||0).toLocaleString("en-IN");}
@@ -76,11 +77,18 @@ function showPaymentHistory(data){
   overlay.querySelector(".closePaymentHistory").onclick=()=>overlay.remove();overlay.onclick=e=>{if(e.target===overlay)overlay.remove();};
 }
 
-async function loadBookings(){
+async function loadBookings(setupLiveListener=true){
   const list=document.getElementById("bookingList");list.innerHTML="Loading bookings...";
   try{
     const snapshot=await db.collection("Bookings").get();
     bookingCache=snapshot.docs.map(doc=>({id:doc.id,ref:doc.ref,data:doc.data()}));
+    if(setupLiveListener && !bookingListener){
+      bookingListener=db.collection("Bookings").onSnapshot(()=>{
+        loadBookings(false);
+      },error=>{
+        console.error("Live booking listener error:",error);
+      });
+    }
     if(snapshot.empty){list.innerHTML="<div class='card'>No bookings found.</div>";}
     else{
       list.innerHTML="";
