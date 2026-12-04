@@ -31,6 +31,13 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
   </div>
   <div id="dashboard">
     <button onclick="loadBookings()">🔄 Refresh Bookings</button><button class="btn-secondary" onclick="logout()">Logout</button>
+    <div class="card" id="monthlyReportCard">
+      <h2>📊 Monthly Business Report</h2>
+      <label for="reportMonth">Select Month</label>
+      <input type="month" id="reportMonth">
+      <button onclick="generateMonthlyReport()">View Monthly Report</button>
+      <div id="monthlyReportResult"></div>
+    </div>
     <div class="pending-folder-grid">
       <button class="booking-folder pending-folder" onclick="openPendingFolder()">💰 Pending Payments <span id="pendingPaymentCount">0</span></button>
     </div>
@@ -89,7 +96,72 @@ auth.onAuthStateChanged(user=>{
   document.getElementById("dashboard").style.display=user?"block":"none";
   if(user)showDashboard();
 });
-function showDashboard(){document.getElementById("loginBox").style.display="none";document.getElementById("dashboard").style.display="block";loadBookings();loadPendingPayments();}
+function showDashboard(){
+  document.getElementById("loginBox").style.display="none";
+  document.getElementById("dashboard").style.display="block";
+  const monthInput=document.getElementById("reportMonth");
+  if(monthInput && !monthInput.value) monthInput.value=new Date().toISOString().slice(0,7);
+  loadBookings();loadPendingPayments();
+}
+
+
+function reportDate(value){
+  if(!value) return null;
+  if(typeof value.toDate==="function") return value.toDate();
+  if(typeof value==="object" && typeof value.seconds==="number") return new Date(value.seconds*1000);
+  if(typeof value==="string"){
+    const s=value.trim();
+    // Support ISO and common Indian date format DD/MM/YYYY or DD-MM-YYYY
+    const m=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if(m) return new Date(Number(m[3]),Number(m[2])-1,Number(m[1]));
+    const d=new Date(s); return Number.isNaN(d.getTime())?null:d;
+  }
+  return null;
+}
+function generateMonthlyReport(){
+  const month=document.getElementById("reportMonth").value;
+  const box=document.getElementById("monthlyReportResult");
+  if(!month){alert("Please select a month.");return;}
+  const [year,mon]=month.split("-").map(Number);
+  const inMonth=d=>!!d && d.getFullYear()===year && d.getMonth()===mon-1;
+  const monthBookings=bookingCache.filter(x=>{
+    const b=x.data||{};
+    const d=reportDate(b["Created At"]||b.createdAt||b["Event Date"]||b.date);
+    return inMonth(d);
+  });
+  let collected=0, paymentCount=0;
+  const paymentRows=[];
+  bookingCache.forEach(x=>{
+    const b=x.data||{}, history=Array.isArray(b["Payment History"])?b["Payment History"]:[];
+    if(history.length){
+      history.forEach(p=>{
+        const d=reportDate(p.date||p.createdAt||p.timestamp);
+        if(inMonth(d)){
+          const amount=Number(p.amount||0);
+          collected+=amount;paymentCount++;
+          paymentRows.push({date:d,customer:bookingName(b),phone:bookingPhone(b),event:bookingEvent(b),amount,method:p.method||"-",note:p.note||""});
+        }
+      });
+    }
+  });
+  const bookingValue=monthBookings.reduce((s,x)=>s+Number((x.data||{})["Total Amount"]||0),0);
+  const remaining=monthBookings.reduce((s,x)=>s+Number((x.data||{})["Remaining Amount"]||0),0);
+  const cancelled=monthBookings.filter(x=>(x.data["Booking Status"]||x.data.Status||"Pending")==="Cancelled").length;
+  const fmt=n=>"₹"+money(n);
+  box.innerHTML=`<div class="card"><p><b>Bookings created/event month:</b> ${monthBookings.length}</p><p><b>Cancelled bookings:</b> ${cancelled}</p><p><b>Total booking value:</b> ${fmt(bookingValue)}</p><p><b>Payments received this month:</b> ${fmt(collected)} (${paymentCount} entries)</p><p><b>Remaining amount on this month's bookings:</b> ${fmt(remaining)}</p><button onclick="printMonthlyReport()">📄 Print / Save Monthly PDF</button></div>`;
+  window.currentMonthlyReport={month,monthBookings,collected,paymentCount,bookingValue,remaining,cancelled,paymentRows};
+}
+function printMonthlyReport(){
+  const r=window.currentMonthlyReport;
+  if(!r){alert("First view the monthly report.");return;}
+  const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const title=new Date(Number(r.month.slice(0,4)),Number(r.month.slice(5))-1,1).toLocaleDateString("en-IN",{month:"long",year:"numeric"});
+  const rows=r.paymentRows.map((p,i)=>`<tr><td>${i+1}</td><td>${safe(p.date.toLocaleDateString("en-IN"))}</td><td>${safe(p.customer)}</td><td>${safe(p.phone)}</td><td>${safe(p.event)}</td><td>₹${money(p.amount)}</td><td>${safe(p.method)}</td><td>${safe(p.note)}</td></tr>`).join("");
+  const w=window.open("","_blank");
+  if(!w){alert("Allow pop-ups to open the PDF report.");return;}
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Monthly Business Report</title><style>body{font-family:Arial;padding:22px;color:#39252f}h1,h2{color:#7d365a}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #ccc;padding:7px;text-align:left;font-size:11px}th{background:#f6e8ef}.summary{line-height:1.8}@media print{button{display:none}}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Monthly Business Report - ${safe(title)}</h2><div class="summary"><b>Bookings:</b> ${r.monthBookings.length}<br><b>Cancelled bookings:</b> ${r.cancelled}<br><b>Total booking value:</b> ₹${money(r.bookingValue)}<br><b>Payments received this month:</b> ₹${money(r.collected)} (${r.paymentCount} entries)<br><b>Remaining on this month's bookings:</b> ₹${money(r.remaining)}</div><h2>Payments Received</h2><table><thead><tr><th>No.</th><th>Date</th><th>Customer</th><th>Mobile</th><th>Event</th><th>Amount</th><th>Method</th><th>Note</th></tr></thead><tbody>${rows||'<tr><td colspan="8">No payment entries recorded for this month</td></tr>'}</tbody></table><p><small>Generated on ${safe(new Date().toLocaleString("en-IN"))}</small></p><button onclick="window.print()">Print / Save as PDF</button><script>setTimeout(()=>window.print(),500)<\/script></body></html>`);
+  w.document.close();
+}
 
 function showPaymentHistory(data){
   const payments=data["Payment History"]||[];
