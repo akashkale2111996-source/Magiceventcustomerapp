@@ -24,7 +24,7 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
   </div>
   <div id="dashboard">
     <button onclick="loadBookings()">🔄 Refresh Bookings</button><button class="btn-secondary" onclick="logout()">Logout</button>
-    <div id="pendingPayments"></div><div id="bookingList"></div>
+    <div id="pendingPayments"></div><h2>📋 Active Bookings</h2><div id="bookingList"></div><h2>❌ Cancelled Bookings</h2><div id="cancelledBookingList"></div>
   </div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -78,7 +78,7 @@ function showPaymentHistory(data){
 }
 
 async function loadBookings(setupLiveListener=true){
-  const list=document.getElementById("bookingList");list.innerHTML="Loading bookings...";
+  const list=document.getElementById("bookingList");const cancelledList=document.getElementById("cancelledBookingList");list.innerHTML="Loading bookings...";cancelledList.innerHTML="Loading cancelled bookings...";
   try{
     const snapshot=await db.collection("Bookings").get();
     bookingCache=snapshot.docs.map(doc=>({id:doc.id,ref:doc.ref,data:doc.data()}));
@@ -89,9 +89,9 @@ async function loadBookings(setupLiveListener=true){
         console.error("Live booking listener error:",error);
       });
     }
-    if(snapshot.empty){list.innerHTML="<div class='card'>No bookings found.</div>";}
+    if(snapshot.empty){list.innerHTML="<div class='card'>No active bookings found.</div>";cancelledList.innerHTML="<div class='card'>No cancelled bookings.</div>";}
     else{
-      list.innerHTML="";
+      list.innerHTML="";cancelledList.innerHTML="";
       bookingCache.forEach(item=>{
         const doc={id:item.id,ref:item.ref,data:()=>item.data};
         const b=item.data,name=bookingName(b),phone=bookingPhone(b),event=bookingEvent(b),date=b["Event Date"]||b.date||"",location=b["Event Address"]||b.location||"",total=Number(b["Total Amount"]||0),advance=Number(b["Advance Amount"]||0),remaining=Number(b["Remaining Amount"]??(total-advance)),status=b["Booking Status"]||b.Status||"Pending";
@@ -134,10 +134,12 @@ async function loadBookings(setupLiveListener=true){
             await item.ref.update({"Advance Amount":newPaid,"Remaining Amount":freshTotal-newPaid,"Payment History":history});alert("Payment saved successfully!");loadBookings();
           }catch(e){alert(e.message);}
         };
-        list.appendChild(card);
+        if(status==="Cancelled"){cancelledList.appendChild(card);}else{list.appendChild(card);}
       });
+      if(!cancelledList.children.length)cancelledList.innerHTML="<div class='card'>No cancelled bookings.</div>";
+      if(!list.children.length)list.innerHTML="<div class='card'>No active bookings found.</div>";
     }
-  }catch(error){list.innerHTML="Error loading bookings: "+esc(error.message);bookingCache=[];}
+  }catch(error){list.innerHTML="Error loading bookings: "+esc(error.message);cancelledList.innerHTML="";bookingCache=[];}
   // Refresh payment cards after booking cache is ready.
   loadPendingPayments();
 }
