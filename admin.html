@@ -148,7 +148,7 @@ async function loadBookings(setupLiveListener=true){
         const doc={id:item.id,ref:item.ref,data:()=>item.data};
         const b=item.data,name=bookingName(b),phone=bookingPhone(b),event=bookingEvent(b),date=b["Event Date"]||b.date||"",location=b["Event Address"]||b.location||"",total=Number(b["Total Amount"]||0),advance=Number(b["Advance Amount"]||0),remaining=Number(b["Remaining Amount"]??(total-advance)),status=b["Booking Status"]||b.Status||"Pending";
         const card=document.createElement("div");card.className="card";
-        card.innerHTML=`<h3>👤 ${esc(name)}</h3><p>📱 ${esc(phone)}</p><p>🎉 Event: ${esc(event)}</p><p>📅 Date: ${esc(date)}</p><p>📍 Location: ${esc(location)}</p><p>💰 Total: ₹${money(total)}</p><p>💵 Advance/Paid: ₹${money(advance)}</p><p>🧾 Remaining: ₹${money(remaining)}</p><label>Booking Status</label><select class="status"><option>Pending</option><option>Confirmed</option><option>Completed</option><option>Cancelled</option></select><button class="updateStatus">Update Status</button><button class="editAmount">Edit Total Amount</button><button class="editAdvance">Edit Advance/Paid Amount</button><button class="editDetails">Edit Booking Details</button><button class="addPayment">➕ Add Payment</button><button class="paymentHistory">Payment History</button><button class="cancelBooking btn-secondary">❌ Cancel Booking</button><button class="deleteBooking btn-danger">🗑️ Delete Booking</button>`;
+        card.innerHTML=`<h3>👤 ${esc(name)}</h3><p>📱 ${esc(phone)}</p><p>🎉 Event: ${esc(event)}</p><p>📅 Date: ${esc(date)}</p><p>📍 Location: ${esc(location)}</p><p>💰 Total: ₹${money(total)}</p><p>💵 Advance/Paid: ₹${money(advance)}</p><p>🧾 Remaining: ₹${money(remaining)}</p><label>Booking Status</label><select class="status"><option>Pending</option><option>Confirmed</option><option>Completed</option><option>Cancelled</option></select><button class="updateStatus">Update Status</button><button class="editAmount">Edit Total Amount</button><button class="editAdvance">Edit Advance/Paid Amount</button><button class="editDetails">Edit Booking Details</button><button class="addPayment">➕ Add Payment</button><button class="paymentHistory">Payment History</button><button type="button" class="cancelBooking btn-secondary">❌ Cancel Booking</button><button type="button" class="deleteBooking btn-danger">🗑️ Delete Booking</button>`;
         const select=card.querySelector(".status");select.value=status;
         card.querySelector(".updateStatus").onclick=async()=>{try{await item.ref.update({"Booking Status":select.value});alert("Booking status updated!");loadBookings();}catch(e){alert(e.message);}};
         card.querySelector(".editAmount").onclick=async()=>{const input=prompt("Enter Total Amount",total);if(input===null)return;const amount=Number(input);if(!Number.isFinite(amount)||amount<advance){alert("Total must be a valid amount and cannot be less than paid amount.");return;}try{await item.ref.update({"Total Amount":amount,"Remaining Amount":amount-advance});alert("Total amount updated!");loadBookings();}catch(e){alert(e.message);}};
@@ -164,20 +164,30 @@ async function loadBookings(setupLiveListener=true){
             loadBookings();
           }catch(e){alert("Could not cancel booking: "+e.message);}
         };
-        card.querySelector(".deleteBooking").onclick=async()=>{
+        card.querySelector(".deleteBooking").addEventListener("click", async (event)=>{
+          event.preventDefault();
+          event.stopPropagation();
           const paidNow=Number(advance||0);
           const historyNow=Array.isArray(b["Payment History"])?b["Payment History"]:[];
           if(paidNow>0||historyNow.length>0){
-            alert("This booking has payment records. For safety, it cannot be permanently deleted. Use Cancel Booking instead so the payment history is preserved.");
+            alert("ही Booking Delete करता येणार नाही, कारण Payment History आहे. Payment History सुरक्षित ठेवण्यासाठी Cancel Booking वापरा.");
             return;
           }
-          if(!confirm("Permanently delete booking for "+name+" ("+phone+")? This cannot be undone."))return;
+          const confirmed=window.confirm("ही Booking कायमची Delete करायची आहे का? ही कृती परत करता येणार नाही.\n\nCustomer: "+name+"\nMobile: "+phone);
+          if(!confirmed)return;
+          const deleteButton=event.currentTarget;
+          deleteButton.disabled=true;
+          deleteButton.textContent="Deleting...";
           try{
             await item.ref.delete();
-            alert("Booking deleted.");
-            loadBookings();
-          }catch(e){alert("Could not delete booking: "+e.message);}
-        };
+            alert("Booking यशस्वीरित्या Delete झाली.");
+            await loadBookings();
+          }catch(error){
+            deleteButton.disabled=false;
+            deleteButton.textContent="🗑️ Delete Booking";
+            alert("Delete करता आले नाही. Firebase Rules मध्ये Admin ला delete permission आहे का तपासा.\n\n"+error.message);
+          }
+        });
         card.querySelector(".addPayment").onclick=async()=>{
           const input=prompt("Enter Payment Amount");if(input===null)return;const amount=Number(input);if(!Number.isFinite(amount)||amount<=0){alert("Invalid payment amount");return;}
           const method=prompt("Payment Method (Cash/UPI/Bank)","UPI");if(method===null)return;const note=prompt("Payment Note","Payment");if(note===null)return;
