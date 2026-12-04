@@ -71,6 +71,39 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
 #monthlyReportResult,#yearlyReportResult{font-size:13px!important}
 #monthlyReportResult .card,#yearlyReportResult .card{padding:9px!important;margin:7px 0!important}
 
+
+/* Compact Active and Cancelled Booking cards on mobile */
+#bookingList>.card,#cancelledBookingList>.card{
+  padding:11px!important;
+  margin:9px 0!important;
+  border-radius:12px!important;
+}
+#bookingList>.card>h3,#cancelledBookingList>.card>h3{
+  font-size:18px!important;
+  margin:2px 0 8px!important;
+}
+#bookingList>.card>p,#cancelledBookingList>.card>p{
+  font-size:14px!important;
+  line-height:1.35!important;
+  margin:5px 0!important;
+}
+#bookingList>.card>label,#cancelledBookingList>.card>label{
+  display:block;font-size:13px!important;margin:7px 0 2px!important;
+}
+#bookingList>.card>select,#cancelledBookingList>.card>select{
+  min-height:38px!important;padding:7px 9px!important;
+  margin:3px 0 6px!important;font-size:14px!important;
+}
+#bookingList>.card>button,#cancelledBookingList>.card>button{
+  min-height:38px!important;padding:8px 10px!important;
+  margin:4px 0!important;font-size:14px!important;
+  border-radius:8px!important;
+}
+#bookingList>.card .bookingExpenses,#cancelledBookingList>.card .bookingExpenses{
+  padding:8px!important;margin-top:8px!important;
+}
+#activeFolder>h2,#cancelledFolder>h2{font-size:21px!important;margin:8px 0}
+
 </style>
 </head>
 <body>
