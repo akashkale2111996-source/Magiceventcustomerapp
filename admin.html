@@ -72,6 +72,25 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       <button onclick="generateYearlyReport()">View Yearly Report</button>
       <div id="yearlyReportResult"></div>
     </div>
+    <div class="card" id="incomeExpenseCard">
+      <h2>💰 Income &amp; Expense Report</h2>
+      <p>Add business expenses such as decoration material, travel, staff and other costs.</p>
+      <label for="expenseDate">Expense Date</label>
+      <input type="date" id="expenseDate">
+      <label for="expenseCategory">Expense Category</label>
+      <select id="expenseCategory">
+        <option>Decoration Material</option><option>Travel / Transport</option><option>Staff / Labour</option><option>Food / Catering</option><option>Sound / Lights</option><option>Photography</option><option>Other</option>
+      </select>
+      <label for="expenseAmount">Amount (₹)</label>
+      <input type="number" id="expenseAmount" min="1" step="0.01" placeholder="Enter amount">
+      <label for="expenseNote">Note</label>
+      <input type="text" id="expenseNote" placeholder="Expense details">
+      <button onclick="addBusinessExpense()">➕ Add Expense</button>
+      <label for="profitMonth">Monthly Profit / Loss</label>
+      <input type="month" id="profitMonth">
+      <button onclick="showProfitReport()">View Income &amp; Expense</button>
+      <div id="profitReportResult"></div>
+    </div>
   </div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -115,6 +134,10 @@ function showDashboard(){
   if(monthInput && !monthInput.value) monthInput.value=new Date().toISOString().slice(0,7);
   const yearInput=document.getElementById("reportYear");
   if(yearInput && !yearInput.value) yearInput.value=new Date().getFullYear();
+  const expenseDate=document.getElementById("expenseDate");
+  if(expenseDate && !expenseDate.value) expenseDate.value=new Date().toISOString().slice(0,10);
+  const profitMonth=document.getElementById("profitMonth");
+  if(profitMonth && !profitMonth.value) profitMonth.value=new Date().toISOString().slice(0,7);
   loadBookings();loadPendingPayments();
 }
 
@@ -213,271 +236,65 @@ function printMonthlyReport(){
 }
 
 
-function generateYearlyReport(){
-  const year=Number(document.getElementById("reportYear").value);
-  const box=document.getElementById("yearlyReportResult");
-  if(!Number.isInteger(year)||year<2020||year>2100){alert("Please enter a valid year.");return;}
-  const inYear=d=>!!d && d.getFullYear()===year;
-  const yearBookings=bookingCache.filter(x=>{
-    const b=x.data||{};
-    const d=reportDate(b["Created At"]||b.createdAt||b["Event Date"]||b.date);
-    return inYear(d);
-  });
-  const archived=getDeletedBookingBackups();
+
+function getBusinessExpenses(){
+  try{return JSON.parse(localStorage.getItem("magicBusinessExpenses")||"[]");}
+  catch(e){return [];}
+}
+function saveBusinessExpenses(items){
+  localStorage.setItem("magicBusinessExpenses",JSON.stringify(items));
+}
+function addBusinessExpense(){
+  const date=document.getElementById("expenseDate").value;
+  const category=document.getElementById("expenseCategory").value;
+  const amount=Number(document.getElementById("expenseAmount").value);
+  const note=document.getElementById("expenseNote").value.trim();
+  if(!date||!Number.isFinite(amount)||amount<=0){alert("Enter a valid date and amount.");return;}
+  const items=getBusinessExpenses();
+  items.push({id:Date.now().toString(),date,category,amount,note,createdAt:new Date().toISOString()});
+  saveBusinessExpenses(items);
+  document.getElementById("expenseAmount").value="";
+  document.getElementById("expenseNote").value="";
+  alert("Expense saved on this device.");
+  showProfitReport();
+}
+function getIncomeEntriesForPeriod(period){
   const activeIds=new Set(bookingCache.map(x=>String(x.id)));
   const allRecords=[
-    ...bookingCache.map(x=>({id:String(x.id),data:x.data||{},archived:false})),
-    ...archived.filter(x=>!activeIds.has(String(x.bookingId))).map(x=>({id:String(x.bookingId),data:x.booking||{},archived:true}))
+    ...bookingCache.map(x=>({id:String(x.id),data:x.data||{}})),
+    ...getDeletedBookingBackups().filter(x=>!activeIds.has(String(x.bookingId))).map(x=>({id:String(x.bookingId),data:x.booking||{}}))
   ];
-  let collected=0,paymentCount=0;
-  const paymentRows=[];
+  const entries=[];
   allRecords.forEach(x=>{
-    const b=x.data||{},history=Array.isArray(b["Payment History"])?b["Payment History"]:[];
+    const history=Array.isArray(x.data["Payment History"])?x.data["Payment History"]:[];
     history.forEach(p=>{
       const d=reportDate(p.date||p.createdAt||p.timestamp);
-      if(inYear(d)){
-        const amount=Number(p.amount||0);
-        collected+=amount;paymentCount++;
-        paymentRows.push({date:d,customer:bookingName(b),phone:bookingPhone(b),event:bookingEvent(b),amount,method:p.method||"-",note:p.note||"",archived:x.archived});
+      if(d && (period.length===4?String(d.getFullYear())===period:(d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"))===period)){
+        entries.push({date:d.toISOString().slice(0,10),amount:Number(p.amount||0),customer:bookingName(x.data),method:p.method||"-"});
       }
     });
   });
-  const bookingValue=yearBookings.reduce((s,x)=>s+Number((x.data||{})["Total Amount"]||0),0);
-  const remaining=yearBookings.reduce((s,x)=>s+Number((x.data||{})["Remaining Amount"]||0),0);
-  const cancelled=yearBookings.filter(x=>(x.data["Booking Status"]||x.data.Status||"Pending")==="Cancelled").length;
-  box.innerHTML=`<div class="card"><p><b>Bookings:</b> ${yearBookings.length}</p><p><b>Cancelled bookings:</b> ${cancelled}</p><p><b>Total booking value:</b> ₹${money(bookingValue)}</p><p><b>Payments received during ${year}:</b> ₹${money(collected)} (${paymentCount} entries)</p><p><b>Remaining on ${year} bookings:</b> ₹${money(remaining)}</p><p><b>Deleted booking backups available:</b> ${archived.length}</p><button onclick="printYearlyReport()">📄 Print / Save Yearly PDF</button></div>`;
-  window.currentYearlyReport={year,yearBookings,collected,paymentCount,bookingValue,remaining,cancelled,paymentRows,archivedCount:archived.length};
+  return entries;
 }
-function printYearlyReport(){
-  const r=window.currentYearlyReport;
-  if(!r){alert("First view the yearly report.");return;}
+function showProfitReport(){
+  const period=document.getElementById("profitMonth").value;
+  const box=document.getElementById("profitReportResult");
+  if(!period){alert("Select a month.");return;}
+  const income=getIncomeEntriesForPeriod(period);
+  const expenses=getBusinessExpenses().filter(x=>x.date && x.date.slice(0,7)===period);
+  const totalIncome=income.reduce((s,x)=>s+Number(x.amount||0),0);
+  const totalExpense=expenses.reduce((s,x)=>s+Number(x.amount||0),0);
+  const profit=totalIncome-totalExpense;
+  const fmt=n=>"₹"+money(n);
+  box.innerHTML=`<div class="card"><p><b>Payments received:</b> ${fmt(totalIncome)}</p><p><b>Total expenses:</b> ${fmt(totalExpense)}</p><p><b>${profit>=0?"Net Profit":"Net Loss"}:</b> ${fmt(Math.abs(profit))}</p><h3>Expenses</h3>${expenses.length?expenses.map((x,i)=>`<p>${i+1}. ${esc(x.date)} — ${esc(x.category)} — ${fmt(x.amount)} ${x.note?"("+esc(x.note)+")":""}</p>`).join(""):"<p>No expenses recorded for this month.</p>"}<button onclick="printProfitReport()">📄 Print / Save PDF</button></div>`;
+  window.currentProfitReport={period,income,expenses,totalIncome,totalExpense,profit};
+}
+function printProfitReport(){
+  const r=window.currentProfitReport;
+  if(!r){alert("First view the income and expense report.");return;}
   const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const rows=r.paymentRows.map((p,i)=>`<tr><td>${i+1}</td><td>${safe(p.date.toLocaleDateString("en-IN"))}</td><td>${safe(p.customer)}</td><td>${safe(p.phone)}</td><td>${safe(p.event)}</td><td>₹${money(p.amount)}</td><td>${safe(p.method)}</td><td>${safe(p.note)}${p.archived?" (Deleted booking backup)":""}</td></tr>`).join("");
+  const incomeRows=r.income.map((x,i)=>`<tr><td>${i+1}</td><td>${safe(x.date)}</td><td>${safe(x.customer)}</td><td>₹${money(x.amount)}</td><td>${safe(x.method)}</td></tr>`).join("");
+  const expenseRows=r.expenses.map((x,i)=>`<tr><td>${i+1}</td><td>${safe(x.date)}</td><td>${safe(x.category)}</td><td>₹${money(x.amount)}</td><td>${safe(x.note)}</td></tr>`).join("");
   const w=window.open("","_blank");
-  if(!w){alert("Allow pop-ups to open the yearly report.");return;}
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Yearly Business Report</title><style>body{font-family:Arial;padding:22px;color:#39252f}h1,h2{color:#7d365a}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #ccc;padding:7px;text-align:left;font-size:11px}th{background:#f6e8ef}.summary{line-height:1.8}@media print{button{display:none}}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Yearly Business Report - ${r.year}</h2><div class="summary"><b>Bookings:</b> ${r.yearBookings.length}<br><b>Cancelled bookings:</b> ${r.cancelled}<br><b>Total booking value:</b> ₹${money(r.bookingValue)}<br><b>Payments received:</b> ₹${money(r.collected)} (${r.paymentCount} entries)<br><b>Remaining on yearly bookings:</b> ₹${money(r.remaining)}<br><b>Deleted booking backups available:</b> ${r.archivedCount}</div><h2>Payments Received</h2><table><thead><tr><th>No.</th><th>Date</th><th>Customer</th><th>Mobile</th><th>Event</th><th>Amount</th><th>Method</th><th>Note</th></tr></thead><tbody>${rows||'<tr><td colspan="8">No payment entries recorded for this year</td></tr>'}</tbody></table><p><small>Generated on ${safe(new Date().toLocaleString("en-IN"))}</small></p><button onclick="window.print()">Print / Save as PDF</button><script>setTimeout(()=>window.print(),500)<\/script></body></html>`);
-  w.document.close();
-}
-
-function showPaymentHistory(data){
-  const payments=data["Payment History"]||[];
-  const totalPaid=payments.reduce((sum,p)=>sum+Number(p.amount||0),0);
-  const overlay=document.createElement("div");
-  overlay.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:99999;display:flex;justify-content:center;align-items:center;padding:15px;";
-  let html=`<div style="background:#fff7f8;width:100%;max-width:500px;max-height:85vh;overflow:auto;border-radius:20px;padding:20px;font-family:Arial;color:#39252f">
-  <h2 style="text-align:center;color:#7d365a">💰 Payment History</h2><div style="background:#7d365a;color:white;padding:18px;border-radius:15px;text-align:center;margin-bottom:15px"><div>TOTAL PAID</div><div style="font-size:28px;font-weight:bold">₹${money(totalPaid)}</div></div>`;
-  if(!payments.length)html+="<p>No payment records found.</p>";
-  else payments.forEach((p,i)=>{html+=`<div style="background:white;border:1px solid #ead5df;border-radius:14px;padding:14px;margin-bottom:12px"><div style="font-size:21px;font-weight:bold;color:#7d365a">${i+1}. ₹${money(p.amount)}</div><div style="margin-top:8px">📅 Date: ${esc(p.date||"-")}</div><div>💳 Method: ${esc(p.method||"-")}</div><div>📝 Note: ${esc(p.note||"-")}</div></div>`;});
-  html+=`<button class="closePaymentHistory" style="display:block;margin:15px auto 0;padding:12px 30px;background:#7d365a;color:white;border:none;border-radius:10px;font-size:16px">CLOSE</button></div>`;
-  overlay.innerHTML=html;document.body.appendChild(overlay);
-  overlay.querySelector(".closePaymentHistory").onclick=()=>overlay.remove();overlay.onclick=e=>{if(e.target===overlay)overlay.remove();};
-}
-
-function openPendingFolder(){
-  document.querySelector(".pending-folder-grid").style.display="none";
-  document.getElementById("pendingPaymentFolder").style.display="block";
-  window.scrollTo({top:0,behavior:"smooth"});
-}
-function closePendingFolder(){
-  document.getElementById("pendingPaymentFolder").style.display="none";
-  document.querySelector(".pending-folder-grid").style.display="grid";
-  window.scrollTo({top:0,behavior:"smooth"});
-}
-
-function openBookingFolder(folder){
-  document.querySelector(".folder-grid").style.display="none";
-  document.getElementById("activeFolder").style.display=folder==="active"?"block":"none";
-  document.getElementById("cancelledFolder").style.display=folder==="cancelled"?"block":"none";
-  window.scrollTo({top:0,behavior:"smooth"});
-}
-function closeBookingFolders(){
-  document.getElementById("activeFolder").style.display="none";
-  document.getElementById("cancelledFolder").style.display="none";
-  document.querySelector(".folder-grid").style.display="grid";
-  window.scrollTo({top:0,behavior:"smooth"});
-}
-
-async function loadBookings(setupLiveListener=true){
-  const list=document.getElementById("bookingList");const cancelledList=document.getElementById("cancelledBookingList");list.innerHTML="Loading bookings...";cancelledList.innerHTML="Loading cancelled bookings...";
-  try{
-    const snapshot=await db.collection("Bookings").get();
-    bookingCache=snapshot.docs.map(doc=>({id:doc.id,ref:doc.ref,data:doc.data()}));
-    if(setupLiveListener && !bookingListener){
-      bookingListener=db.collection("Bookings").onSnapshot(()=>{
-        loadBookings(false);
-      },error=>{
-        console.error("Live booking listener error:",error);
-      });
-    }
-    if(snapshot.empty){document.getElementById("activeCount").textContent="0";document.getElementById("cancelledCount").textContent="0";list.innerHTML="<div class='card'>No active bookings found.</div>";cancelledList.innerHTML="<div class='card'>No cancelled bookings.</div>";}
-    else{
-      list.innerHTML="";cancelledList.innerHTML="";
-      bookingCache.forEach(item=>{
-        const doc={id:item.id,ref:item.ref,data:()=>item.data};
-        const b=item.data,name=bookingName(b),phone=bookingPhone(b),event=bookingEvent(b),date=b["Event Date"]||b.date||"",location=b["Event Address"]||b.location||"",total=Number(b["Total Amount"]||0),advance=Number(b["Advance Amount"]||0),remaining=Number(b["Remaining Amount"]??(total-advance)),status=b["Booking Status"]||b.Status||"Pending";
-        const card=document.createElement("div");card.className="card";
-        card.innerHTML=`<h3>👤 ${esc(name)}</h3><p>📱 ${esc(phone)}</p><p>🎉 Event: ${esc(event)}</p><p>📅 Date: ${esc(date)}</p><p>📍 Location: ${esc(location)}</p><p>💰 Total: ₹${money(total)}</p><p>💵 Advance/Paid: ₹${money(advance)}</p><p>🧾 Remaining: ₹${money(remaining)}</p><label>Booking Status</label><select class="status"><option>Pending</option><option>Confirmed</option><option>Completed</option><option>Cancelled</option></select><button class="updateStatus">Update Status</button><button class="editAmount">Edit Total Amount</button><button class="editAdvance">Edit Advance/Paid Amount</button><button class="editDetails">Edit Booking Details</button><button class="addPayment">➕ Add Payment</button><button class="paymentHistory">Payment History</button><button type="button" class="cancelBooking btn-secondary">❌ Cancel Booking</button><button type="button" class="deleteBooking btn-danger">🗑️ Delete Booking</button>`;
-        const select=card.querySelector(".status");select.value=status;
-        card.querySelector(".updateStatus").onclick=async()=>{try{await item.ref.update({"Booking Status":select.value});alert("Booking status updated!");loadBookings();}catch(e){alert(e.message);}};
-        card.querySelector(".editAmount").onclick=async()=>{const input=prompt("Enter Total Amount",total);if(input===null)return;const amount=Number(input);if(!Number.isFinite(amount)||amount<advance){alert("Total must be a valid amount and cannot be less than paid amount.");return;}try{await item.ref.update({"Total Amount":amount,"Remaining Amount":amount-advance});alert("Total amount updated!");loadBookings();}catch(e){alert(e.message);}};
-        card.querySelector(".editAdvance").onclick=async()=>{const input=prompt("Enter Paid/Advance Amount",advance);if(input===null)return;const amount=Number(input);if(!Number.isFinite(amount)||amount<0||amount>total){alert("Invalid paid amount.");return;}try{await item.ref.update({"Advance Amount":amount,"Remaining Amount":total-amount});alert("Paid amount updated!");loadBookings();}catch(e){alert(e.message);}};
-        card.querySelector(".editDetails").onclick=async()=>{const newName=prompt("Enter Customer Name",name);if(newName===null)return;const newPhone=prompt("Enter Mobile Number",phone);if(newPhone===null)return;const newEvent=prompt("Enter Event Type",event);if(newEvent===null)return;const newLocation=prompt("Enter Event Location",location);if(newLocation===null)return;try{await item.ref.update({"Customer name":newName,"Customer phone":newPhone,"Event type":newEvent,"Event Address":newLocation});alert("Booking details updated successfully!");loadBookings();}catch(e){alert(e.message);}};
-        card.querySelector(".paymentHistory").onclick=async()=>{try{const fresh=await item.ref.get();showPaymentHistory(fresh.data()||{});}catch(e){alert(e.message);}};
-        card.querySelector(".cancelBooking").onclick=async()=>{
-          if(status==="Cancelled"){alert("This booking is already cancelled.");return;}
-          if(!confirm("Cancel booking for "+name+" ("+phone+")? The booking record and payment history will be kept."))return;
-          try{
-            await item.ref.update({"Booking Status":"Cancelled","Cancelled At":firebase.firestore.FieldValue.serverTimestamp()});
-            alert("Booking cancelled. The record and payment history are preserved.");
-            loadBookings();
-          }catch(e){alert("Could not cancel booking: "+e.message);}
-        };
-        card.querySelector(".deleteBooking").addEventListener("click", async (event)=>{
-          event.preventDefault();
-          event.stopPropagation();
-          const paidNow=Number(advance||0);
-          const historyNow=Array.isArray(b["Payment History"])?b["Payment History"]:[];
-          const needsBackup=paidNow>0||historyNow.length>0;
-          const backupKey="magicAdminBackup_"+item.id;
-          if(needsBackup && localStorage.getItem(backupKey)!=="saved" && localStorage.getItem(backupKey)!=="downloaded"){
-            const pdfWindow=window.open("about:blank","_blank");
-            try{
-              const fresh=await item.ref.get();
-              const booking=fresh.data()||{};
-              const backupData={backupType:"Magic Events Booking Payment History Backup",bookingId:item.id,backedUpAt:new Date().toISOString(),booking};
-              const blob=new Blob([JSON.stringify(backupData,null,2)],{type:"application/json"});
-              const url=URL.createObjectURL(blob);
-              const a=document.createElement("a");
-              a.href=url;
-              a.download="MagicEvents_PaymentBackup_"+item.id+".json";
-              document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
-              if(pdfWindow && !pdfWindow.closed){
-                const payments=Array.isArray(booking["Payment History"])?booking["Payment History"]:[];
-                const escPdf=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-                const rows=payments.map((p,i)=>`<tr><td>${i+1}</td><td>${escPdf(p.date||"")}</td><td>Rs. ${escPdf(p.amount||0)}</td><td>${escPdf(p.method||"")}</td><td>${escPdf(p.note||"")}</td></tr>`).join("");
-                pdfWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Magic Events Payment Backup</title><style>body{font-family:Arial,sans-serif;color:#281923;padding:24px}h1{color:#7d365a;font-size:22px}h2{color:#7d365a;font-size:16px;margin-top:24px}.meta{font-size:12px;color:#555}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #ccc;padding:8px;text-align:left;font-size:12px}th{background:#f6e8ef}.total{font-weight:bold;margin-top:18px}@media print{button{display:none}}</style></head><body><h1>Magic Events &amp; Decorators</h1><h2>Booking &amp; Payment History Backup</h2><p class="meta">Backup Date: ${escPdf(new Date().toLocaleString("en-IN"))}<br>Booking ID: ${escPdf(item.id)}</p><h2>Customer Details</h2><p><b>Name:</b> ${escPdf(booking["Customer name"]||"")}<br><b>Mobile:</b> ${escPdf(booking["Customer phone"]||"")}<br><b>Event:</b> ${escPdf(booking["Event type"]||"")}<br><b>Event Date:</b> ${escPdf(booking["Event Date"]||"")}<br><b>Address:</b> ${escPdf(booking["Event Address"]||"")}<br><b>Status:</b> ${escPdf(booking["Booking Status"]||"")}</p><h2>Payment History</h2><table><thead><tr><th>No.</th><th>Date</th><th>Amount</th><th>Method</th><th>Note</th></tr></thead><tbody>${rows||'<tr><td colspan="5">No payment entries</td></tr>'}</tbody></table><p class="total">Total Amount: Rs. ${escPdf(booking["Total Amount"]||0)}<br>Advance / Paid: Rs. ${escPdf(booking["Advance Amount"]||0)}<br>Remaining: Rs. ${escPdf(booking["Remaining Amount"]||0)}</p><p class="meta">Keep this PDF safely for your records.</p><button onclick="window.print()">Print / Save as PDF</button><script>setTimeout(()=>window.print(),700)<\/script></body></html>`);
-                pdfWindow.document.close();
-              }
-              localStorage.setItem(backupKey,"downloaded");
-              alert("JSON Backup डाउनलोड झाला. PDF साठी उघडलेल्या पेजवर Print / Save as PDF निवडा आणि Downloads मध्ये सेव्ह करा. दोन्ही फाइल सेव्ह झाल्यावर Delete Booking पुन्हा दाबा.");
-            }catch(error){if(pdfWindow&&!pdfWindow.closed)pdfWindow.close();alert("Backup तयार करता आला नाही. Booking सुरक्षित आहे.\n\n"+error.message);}
-            return;
-          }
-          if(needsBackup && localStorage.getItem(backupKey)!=="saved" && localStorage.getItem(backupKey)!=="downloaded"){
-            alert("आधी Payment History Backup घ्या.");return;
-          }
-          const warning=needsBackup?"\n\nPayment History Backup डाउनलोड केले आहे. सेव्ह केले आहे याची खात्री करा. Booking आणि तिची Payment History कायमची Delete होईल.":"";
-          const confirmed=window.confirm("ही Booking कायमची Delete करायची आहे का? ही कृती परत करता येणार नाही.\n\nCustomer: "+name+"\nMobile: "+phone+warning);
-          if(!confirmed)return;
-          const deleteButton=event.currentTarget;
-          deleteButton.disabled=true;
-          deleteButton.textContent="Deleting...";
-          try{
-            await item.ref.delete();
-            localStorage.removeItem(backupKey);
-            alert("Booking यशस्वीरित्या Delete झाली. Payment History Backup फाइल Downloads मध्ये सुरक्षित ठेवा.");
-            await loadBookings();
-          }catch(error){
-            deleteButton.disabled=false;
-            deleteButton.textContent="🗑️ Delete Booking";
-            alert("Delete करता आले नाही. Firebase Rules मध्ये Admin ला delete permission आहे का तपासा.\n\n"+error.message);
-          }
-        });
-        card.querySelector(".addPayment").onclick=async()=>{
-          const input=prompt("Enter Payment Amount");if(input===null)return;const amount=Number(input);if(!Number.isFinite(amount)||amount<=0){alert("Invalid payment amount");return;}
-          const method=prompt("Payment Method (Cash/UPI/Bank)","UPI");if(method===null)return;const note=prompt("Payment Note","Payment");if(note===null)return;
-          try{const fresh=await item.ref.get(),data=fresh.data()||{},freshTotal=Number(data["Total Amount"]||0),oldPaid=Number(data["Advance Amount"]||0),newPaid=oldPaid+amount;if(newPaid>freshTotal){alert("Payment exceeds remaining amount!");return;}
-            const history=Array.isArray(data["Payment History"])?data["Payment History"]:[];history.push({amount,date:new Date().toLocaleDateString("en-IN"),method,note});
-            await item.ref.update({"Advance Amount":newPaid,"Remaining Amount":freshTotal-newPaid,"Payment History":history});alert("Payment saved successfully!");loadBookings();
-          }catch(e){alert(e.message);}
-        };
-        if(status==="Cancelled"){cancelledList.appendChild(card);}else{list.appendChild(card);}
-      });
-      document.getElementById("activeCount").textContent=bookingCache.filter(x=>(x.data["Booking Status"]||x.data.Status||"Pending")!=="Cancelled").length;
-      document.getElementById("cancelledCount").textContent=bookingCache.filter(x=>(x.data["Booking Status"]||x.data.Status||"Pending")==="Cancelled").length;
-      if(!cancelledList.children.length)cancelledList.innerHTML="<div class='card'>No cancelled bookings.</div>";
-      if(!list.children.length)list.innerHTML="<div class='card'>No active bookings found.</div>";
-    }
-  }catch(error){list.innerHTML="Error loading bookings: "+esc(error.message);cancelledList.innerHTML="";bookingCache=[];}
-  // Refresh payment cards after booking cache is ready.
-  loadPendingPayments();
-}
-
-async function loadPendingPayments(){
-  const box=document.getElementById("pendingPayments");box.innerHTML="⏳ Loading pending payments...";
-  try{
-    const snapshot=await db.collection("PendingPayments").where("status","==","Pending").get();
-    document.getElementById("pendingPaymentCount").textContent=snapshot.size;
-    if(snapshot.empty){box.innerHTML="<div class='card'><h3>💰 No Pending Payments</h3></div>";return;}
-    let html="<h2>💰 Pending Payments Approval</h2>";
-    snapshot.forEach(paymentDoc=>{
-      const p=paymentDoc.data();
-      const options=bookingCache.map(item=>{
-        const b=item.data;
-        const label=`${bookingName(b)} | ${bookingPhone(b)||"No mobile"} | ${bookingEvent(b)||"No event"}`;
-        return `<option value="${esc(item.id)}">${esc(label)}</option>`;
-      }).join("");
-      html+=`<div class="card pending-card" id="pending-${esc(paymentDoc.id)}">
-        <h3>₹${money(p.amount)}</h3>
-        <p>👤 Customer: ${esc(p.customerName||"-")}</p>
-        <p>📱 Payment Mobile: ${esc(p.customerPhone||"-")}</p>
-        <p>📅 Date: ${esc(p.date||"-")}</p>
-        <p>💳 Method: ${esc(p.method||"-")}</p>
-        <p>📝 Note: ${esc(p.note||"-")}</p>
-        <p class="warning-text">⚠️ Confirm करण्यापूर्वी योग्य ग्राहकाची Booking निवडा. फोन नंबर जुळत नसला तरी चुकीची Booking आपोआप निवडली जाणार नाही.</p>
-        <label>या पेमेंटसाठी योग्य Booking निवडा</label>
-        <select class="match-select" id="match-${esc(paymentDoc.id)}">
-          <option value="">-- Booking निवडा --</option>${options}
-        </select>
-        <button class="btn-success" onclick="confirmPayment('${paymentDoc.id}')">✅ Confirm & Add to Selected Booking</button>
-        <button class="btn-danger" onclick="rejectPayment('${paymentDoc.id}')">❌ Reject</button>
-      </div>`;
-    });
-    box.innerHTML=html;
-  }catch(error){box.innerHTML="<div class='card'>Error loading payments: "+esc(error.message)+"</div>";}
-}
-
-async function confirmPayment(paymentId){
-  const select=document.getElementById("match-"+paymentId);
-  const bookingId=select?select.value:"";
-  if(!bookingId){alert("कृपया आधी योग्य ग्राहकाची Booking निवडा. Booking न निवडता पेमेंट Confirm होणार नाही.");return;}
-  const selected=bookingCache.find(item=>item.id===bookingId);
-  if(!selected){alert("Selected booking not found. Refresh and try again.");return;}
-  const b=selected.data;
-  const pSnap=await db.collection("PendingPayments").doc(paymentId).get();
-  if(!pSnap.exists){alert("Payment record not found.");return;}
-  const p=pSnap.data();
-  if(p.status!=="Pending"){alert("This payment is already processed.");loadPendingPayments();return;}
-  const amount=Number(p.amount||0);
-  if(!Number.isFinite(amount)||amount<=0){alert("Invalid payment amount.");return;}
-  const selectedPhone=bookingPhone(b),paymentPhone=String(p.customerPhone||"").trim();
-  const detail=`Payment customer: ${p.customerName||"-"} (${paymentPhone||"No mobile"})\nSelected booking: ${bookingName(b)} (${selectedPhone||"No mobile"})\nAmount: ₹${money(amount)}`;
-  if(!confirm(detail+"\n\nहीच योग्य Booking आहे याची खात्री आहे का? पेमेंट या Booking मध्ये जमा होईल."))return;
-  try{
-    await db.runTransaction(async transaction=>{
-      const paymentRef=db.collection("PendingPayments").doc(paymentId);
-      const bookingRef=db.collection("Bookings").doc(bookingId);
-      const [freshPayment,freshBooking]=await Promise.all([transaction.get(paymentRef),transaction.get(bookingRef)]);
-      if(!freshPayment.exists||freshPayment.data().status!=="Pending")throw new Error("Payment is no longer pending.");
-      if(!freshBooking.exists)throw new Error("Selected booking no longer exists.");
-      const freshP=freshPayment.data(),data=freshBooking.data(),freshAmount=Number(freshP.amount||0);
-      const total=Number(data["Total Amount"]||0),oldAdvance=Number(data["Advance Amount"]||0),newAdvance=oldAdvance+freshAmount;
-      if(!Number.isFinite(freshAmount)||freshAmount<=0)throw new Error("Invalid payment amount.");
-      if(total>0&&newAdvance>total)throw new Error("Payment exceeds this booking's remaining amount. Edit the booking total or choose the correct booking.");
-      const history=Array.isArray(data["Payment History"])?data["Payment History"]:[];
-      history.push({amount:freshAmount,date:freshP.date||new Date().toLocaleDateString("en-IN"),method:freshP.method||"-",note:freshP.note||"Customer payment",source:"PendingPaymentApproval",pendingPaymentId:paymentId});
-      transaction.update(bookingRef,{"Advance Amount":newAdvance,"Remaining Amount":Math.max(0,total-newAdvance),"Payment History":history});
-      transaction.update(paymentRef,{status:"Confirmed",linkedBookingId:bookingId,linkedBookingName:bookingName(data),confirmedAt:firebase.firestore.FieldValue.serverTimestamp()});
-    });
-    alert("Payment confirmed and added to the selected booking!");
-    await loadBookings();
-  }catch(error){alert("Could not confirm payment: "+error.message);}
-}
-async function rejectPayment(paymentId){
-  const reason=prompt("Reason for rejecting (optional):","Payment verification failed");if(reason===null)return;
-  try{await db.collection("PendingPayments").doc(paymentId).update({status:"Rejected",rejectionReason:reason,rejectedAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Payment rejected.");loadPendingPayments();}
-  catch(error){alert("Could not reject payment: "+error.message);}
-}
-</script>
-</body>
-</html>
+  if(!w){alert("Allow pop-ups to open the report.");return;}
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Income & Expense Report</title><style>body{font-family:Arial;padding:22px;color:#39252f}h1,h2{color:#7d365a}table{width:100%;border-collapse:collapse;margin:12px 0 22px}th,td{border:1px solid #ccc;padding:7px;text-align:left;font-size:11px}th{background:#f6e8ef}.summary{line-height:1.8}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Income &amp; Expense Report - ${safe(r.period)}</h2><div class="summary"><b>Payments received:</b> ₹${money(r.totalIncome)}<br><b>Total expenses:</b> ₹${money(r.totalExpense)}<br><b>${r.profit>=0?"Net Profit":"Net Loss"}:</b> ₹${money(Math.abs(r.profit))}</div><h2>Income</h2><table><tr><th>No.</th><th>Date</th><th>Customer</th><th>Amount</th><th>Method</th></tr>${incomeRows||'<tr><td colspan="5">No income entries</td></tr>'}</table><h2>Expenses</h2><table><tr><th>No.</th><th>Date</th><th>Category</th><th>Amount</th><th>Note</th></tr>${expenseRows||'<tr><td colspan="5">No expenses</td></tr>'}</table><button onclick="window.print()">Print / Save as PDF</button><script>setTimeout(()=
