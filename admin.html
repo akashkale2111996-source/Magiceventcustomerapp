@@ -72,25 +72,6 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       <button onclick="generateYearlyReport()">View Yearly Report</button>
       <div id="yearlyReportResult"></div>
     </div>
-    <div class="card" id="incomeExpenseCard">
-      <h2>💰 Income &amp; Expense Report</h2>
-      <p>Add business expenses such as decoration material, travel, staff and other costs.</p>
-      <label for="expenseDate">Expense Date</label>
-      <input type="date" id="expenseDate">
-      <label for="expenseCategory">Expense Category</label>
-      <select id="expenseCategory">
-        <option>Decoration Material</option><option>Travel / Transport</option><option>Staff / Labour</option><option>Food / Catering</option><option>Sound / Lights</option><option>Photography</option><option>Other</option>
-      </select>
-      <label for="expenseAmount">Amount (₹)</label>
-      <input type="number" id="expenseAmount" min="1" step="0.01" placeholder="Enter amount">
-      <label for="expenseNote">Note</label>
-      <input type="text" id="expenseNote" placeholder="Expense details">
-      <button onclick="addBusinessExpense()">➕ Add Expense</button>
-      <label for="profitMonth">Monthly Profit / Loss</label>
-      <input type="month" id="profitMonth">
-      <button onclick="showProfitReport()">View Income &amp; Expense</button>
-      <div id="profitReportResult"></div>
-    </div>
   </div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -421,7 +402,7 @@ async function loadBookings(setupLiveListener=true){
         const doc={id:item.id,ref:item.ref,data:()=>item.data};
         const b=item.data,name=bookingName(b),phone=bookingPhone(b),event=bookingEvent(b),date=b["Event Date"]||b.date||"",location=b["Event Address"]||b.location||"",total=Number(b["Total Amount"]||0),advance=Number(b["Advance Amount"]||0),remaining=Number(b["Remaining Amount"]??(total-advance)),status=b["Booking Status"]||b.Status||"Pending";
         const card=document.createElement("div");card.className="card";
-        card.innerHTML=`<h3>👤 ${esc(name)}</h3><p>📱 ${esc(phone)}</p><p>🎉 Event: ${esc(event)}</p><p>📅 Date: ${esc(date)}</p><p>📍 Location: ${esc(location)}</p><p>💰 Total: ₹${money(total)}</p><p>💵 Advance/Paid: ₹${money(advance)}</p><p>🧾 Remaining: ₹${money(remaining)}</p><label>Booking Status</label><select class="status"><option>Pending</option><option>Confirmed</option><option>Completed</option><option>Cancelled</option></select><button class="updateStatus">Update Status</button><button class="editAmount">Edit Total Amount</button><button class="editAdvance">Edit Advance/Paid Amount</button><button class="editDetails">Edit Booking Details</button><button class="addPayment">➕ Add Payment</button><button class="paymentHistory">Payment History</button><div class="bookingExpenses" style="margin-top:14px;padding:12px;border:1px solid #e6cbd8;border-radius:12px;background:#fff7f8"><h3>🧾 Order Expenses</h3><div class="expenseItems"></div><p><b>Total Expenses: ₹<span class="expenseTotal">0</span></b></p><p><b>Order Profit: ₹<span class="orderProfit">0</span></b></p><button type="button" class="addOrderExpense">➕ Add Expense</button></div><button type="button" class="cancelBooking btn-secondary">❌ Cancel Booking</button><button type="button" class="deleteBooking btn-danger">🗑️ Delete Booking</button>`;
+        card.innerHTML=`<h3>👤 ${esc(name)}</h3><p>📱 ${esc(phone)}</p><p>🎉 Event: ${esc(event)}</p><p>📅 Date: ${esc(date)}</p><p>📍 Location: ${esc(location)}</p><p>💰 Total: ₹${money(total)}</p><p>💵 Advance/Paid: ₹${money(advance)}</p><p>🧾 Remaining: ₹${money(remaining)}</p><label>Booking Status</label><select class="status"><option>Pending</option><option>Confirmed</option><option>Completed</option><option>Cancelled</option></select><button class="updateStatus">Update Status</button><button class="editAmount">Edit Total Amount</button><button class="editAdvance">Edit Advance/Paid Amount</button><button class="editDetails">Edit Booking Details</button><button class="addPayment">➕ Add Payment</button><button class="paymentHistory">Payment History</button><div class="bookingExpenses" style="margin-top:14px;padding:12px;border:1px solid #e6cbd8;border-radius:12px;background:#fff7f8"><h3>🧾 Order Expenses</h3><div class="expenseItems"></div><p><b>Total Expenses: ₹<span class="expenseTotal">0</span></b></p><p><b>Order Profit: ₹<span class="orderProfit">0</span></b></p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><select class="orderExpenseCategory" style="flex:1;min-width:135px"><option>Decoration</option><option>Travel</option><option>Labour</option><option>Sound</option><option>Catering</option><option>Photography</option><option>Material</option><option>Other</option></select><input class="orderExpenseAmount" type="number" min="1" step="0.01" placeholder="Amount ₹" style="flex:1;min-width:110px"></div><input class="orderExpenseDate" type="date" style="width:100%;margin-top:8px"><input class="orderExpenseNote" type="text" placeholder="Expense note (optional)" style="width:100%;margin-top:8px"><button type="button" class="addOrderExpense">➕ Add Expense</button></div><button type="button" class="cancelBooking btn-secondary">❌ Cancel Booking</button><button type="button" class="deleteBooking btn-danger">🗑️ Delete Booking</button>`;
         const select=card.querySelector(".status");select.value=status;
         const renderOrderExpenses=()=>{
           const expenses=Array.isArray(item.data["Expenses"])?item.data["Expenses"]:[];
@@ -429,7 +410,7 @@ async function loadBookings(setupLiveListener=true){
           card.querySelector(".expenseTotal").textContent=money(totalExpenses);
           card.querySelector(".orderProfit").textContent=money(total-totalExpenses);
           const area=card.querySelector(".expenseItems");
-          area.innerHTML=expenses.length?expenses.map((x,i)=>`<div style="padding:7px 0;border-bottom:1px solid #eadde3"><b>${i+1}. ${esc(x.category||"Other")}</b> — ₹${money(x.amount)}<br><small>${esc(x.date||"")} ${x.note?"· "+esc(x.note):""}</small><button type="button" class="editOrderExpense" data-index="${i}">Edit</button><button type="button" class="removeOrderExpense" data-index="${i}">Delete</button></div>`).join(""):"<p>No expenses added for this order.</p>";
+          area.innerHTML=expenses.length?expenses.map((x,i)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #eadde3"><b>${i+1}. ${esc(x.category||"Other")} — ₹${money(x.amount)}</b><span><button type="button" class="editOrderExpense" data-index="${i}">Edit</button><button type="button" class="removeOrderExpense" data-index="${i}">Delete</button></span><small style="width:100%">${esc(x.date||"")} ${x.note?"· "+esc(x.note):""}</small></div>`).join(""):"<p>No expenses added for this order.</p>";
           area.querySelectorAll(".editOrderExpense").forEach(btn=>btn.onclick=()=>editOrderExpense(Number(btn.dataset.index)));
           area.querySelectorAll(".removeOrderExpense").forEach(btn=>btn.onclick=()=>removeOrderExpense(Number(btn.dataset.index)));
         };
@@ -452,15 +433,20 @@ async function loadBookings(setupLiveListener=true){
           if(!expenses[index]||!confirm("Delete this expense entry?"))return;
           expenses.splice(index,1);await saveOrderExpenses(expenses);
         };
+        const expenseDateInput=card.querySelector(".orderExpenseDate");
+        if(expenseDateInput) expenseDateInput.value=new Date().toISOString().slice(0,10);
         card.querySelector(".addOrderExpense").onclick=async()=>{
-          const category=prompt("Expense Category (Decoration / Travel / Labour / Sound / Catering / Other)","Decoration");if(category===null)return;
-          const amountText=prompt("Expense Amount (₹)");if(amountText===null)return;
-          const amount=Number(amountText);if(!Number.isFinite(amount)||amount<=0){alert("Enter a valid amount.");return;}
-          const date=prompt("Expense Date (DD/MM/YYYY)",new Date().toLocaleDateString("en-IN"));if(date===null)return;
-          const note=prompt("Expense Note / Details","");if(note===null)return;
+          const category=card.querySelector(".orderExpenseCategory").value;
+          const amount=Number(card.querySelector(".orderExpenseAmount").value);
+          const date=card.querySelector(".orderExpenseDate").value;
+          const note=card.querySelector(".orderExpenseNote").value.trim();
+          if(!Number.isFinite(amount)||amount<=0){alert("Enter a valid expense amount.");return;}
+          if(!date){alert("Select expense date.");return;}
           const expenses=Array.isArray(item.data["Expenses"])?[...item.data["Expenses"]]:[];
           expenses.push({category,amount,date,note,createdAt:new Date().toISOString()});
           await saveOrderExpenses(expenses);
+          card.querySelector(".orderExpenseAmount").value="";
+          card.querySelector(".orderExpenseNote").value="";
         };
         renderOrderExpenses();
         card.querySelector(".updateStatus").onclick=async()=>{try{await item.ref.update({"Booking Status":select.value});alert("Booking status updated!");loadBookings();}catch(e){alert(e.message);}};
