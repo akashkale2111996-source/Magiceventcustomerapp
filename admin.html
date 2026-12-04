@@ -171,19 +171,28 @@ async function loadBookings(setupLiveListener=true){
           const historyNow=Array.isArray(b["Payment History"])?b["Payment History"]:[];
           const needsBackup=paidNow>0||historyNow.length>0;
           const backupKey="magicAdminBackup_"+item.id;
-          if(needsBackup && localStorage.getItem(backupKey)!=="saved"){
+          if(needsBackup && localStorage.getItem(backupKey)!=="saved" && localStorage.getItem(backupKey)!=="downloaded"){
+            const pdfWindow=window.open("about:blank","_blank");
             try{
               const fresh=await item.ref.get();
-              const backupData={backupType:"Magic Events Booking Payment History Backup",bookingId:item.id,backedUpAt:new Date().toISOString(),booking:fresh.data()||{}};
+              const booking=fresh.data()||{};
+              const backupData={backupType:"Magic Events Booking Payment History Backup",bookingId:item.id,backedUpAt:new Date().toISOString(),booking};
               const blob=new Blob([JSON.stringify(backupData,null,2)],{type:"application/json"});
               const url=URL.createObjectURL(blob);
               const a=document.createElement("a");
               a.href=url;
               a.download="MagicEvents_PaymentBackup_"+item.id+".json";
-              document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+              document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+              if(pdfWindow && !pdfWindow.closed){
+                const payments=Array.isArray(booking["Payment History"])?booking["Payment History"]:[];
+                const escPdf=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+                const rows=payments.map((p,i)=>`<tr><td>${i+1}</td><td>${escPdf(p.date||"")}</td><td>Rs. ${escPdf(p.amount||0)}</td><td>${escPdf(p.method||"")}</td><td>${escPdf(p.note||"")}</td></tr>`).join("");
+                pdfWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Magic Events Payment Backup</title><style>body{font-family:Arial,sans-serif;color:#281923;padding:24px}h1{color:#7d365a;font-size:22px}h2{color:#7d365a;font-size:16px;margin-top:24px}.meta{font-size:12px;color:#555}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #ccc;padding:8px;text-align:left;font-size:12px}th{background:#f6e8ef}.total{font-weight:bold;margin-top:18px}@media print{button{display:none}}</style></head><body><h1>Magic Events &amp; Decorators</h1><h2>Booking &amp; Payment History Backup</h2><p class="meta">Backup Date: ${escPdf(new Date().toLocaleString("en-IN"))}<br>Booking ID: ${escPdf(item.id)}</p><h2>Customer Details</h2><p><b>Name:</b> ${escPdf(booking["Customer name"]||"")}<br><b>Mobile:</b> ${escPdf(booking["Customer phone"]||"")}<br><b>Event:</b> ${escPdf(booking["Event type"]||"")}<br><b>Event Date:</b> ${escPdf(booking["Event Date"]||"")}<br><b>Address:</b> ${escPdf(booking["Event Address"]||"")}<br><b>Status:</b> ${escPdf(booking["Booking Status"]||"")}</p><h2>Payment History</h2><table><thead><tr><th>No.</th><th>Date</th><th>Amount</th><th>Method</th><th>Note</th></tr></thead><tbody>${rows||'<tr><td colspan="5">No payment entries</td></tr>'}</tbody></table><p class="total">Total Amount: Rs. ${escPdf(booking["Total Amount"]||0)}<br>Advance / Paid: Rs. ${escPdf(booking["Advance Amount"]||0)}<br>Remaining: Rs. ${escPdf(booking["Remaining Amount"]||0)}</p><p class="meta">Keep this PDF safely for your records.</p><button onclick="window.print()">Print / Save as PDF</button><script>setTimeout(()=>window.print(),700)<\/script></body></html>`);
+                pdfWindow.document.close();
+              }
               localStorage.setItem(backupKey,"downloaded");
-              alert("Payment History Backup डाउनलोड सुरू झाले. मोबाइलच्या Downloads मध्ये JSON फाइल तपासा. Backup फाइल सेव्ह झाल्यावर Delete Booking पुन्हा दाबा.");
-            }catch(error){alert("Backup तयार करता आला नाही. Booking सुरक्षित आहे.\n\n"+error.message);}
+              alert("JSON Backup डाउनलोड झाला. PDF साठी उघडलेल्या पेजवर Print / Save as PDF निवडा आणि Downloads मध्ये सेव्ह करा. दोन्ही फाइल सेव्ह झाल्यावर Delete Booking पुन्हा दाबा.");
+            }catch(error){if(pdfWindow&&!pdfWindow.closed)pdfWindow.close();alert("Backup तयार करता आला नाही. Booking सुरक्षित आहे.\n\n"+error.message);}
             return;
           }
           if(needsBackup && localStorage.getItem(backupKey)!=="saved" && localStorage.getItem(backupKey)!=="downloaded"){
