@@ -96,13 +96,36 @@ async function loadBookings(setupLiveListener=true){
         const doc={id:item.id,ref:item.ref,data:()=>item.data};
         const b=item.data,name=bookingName(b),phone=bookingPhone(b),event=bookingEvent(b),date=b["Event Date"]||b.date||"",location=b["Event Address"]||b.location||"",total=Number(b["Total Amount"]||0),advance=Number(b["Advance Amount"]||0),remaining=Number(b["Remaining Amount"]??(total-advance)),status=b["Booking Status"]||b.Status||"Pending";
         const card=document.createElement("div");card.className="card";
-        card.innerHTML=`<h3>👤 ${esc(name)}</h3><p>📱 ${esc(phone)}</p><p>🎉 Event: ${esc(event)}</p><p>📅 Date: ${esc(date)}</p><p>📍 Location: ${esc(location)}</p><p>💰 Total: ₹${money(total)}</p><p>💵 Advance/Paid: ₹${money(advance)}</p><p>🧾 Remaining: ₹${money(remaining)}</p><label>Booking Status</label><select class="status"><option>Pending</option><option>Confirmed</option><option>Completed</option><option>Cancelled</option></select><button class="updateStatus">Update Status</button><button class="editAmount">Edit Total Amount</button><button class="editAdvance">Edit Advance/Paid Amount</button><button class="editDetails">Edit Booking Details</button><button class="addPayment">➕ Add Payment</button><button class="paymentHistory">Payment History</button>`;
+        card.innerHTML=`<h3>👤 ${esc(name)}</h3><p>📱 ${esc(phone)}</p><p>🎉 Event: ${esc(event)}</p><p>📅 Date: ${esc(date)}</p><p>📍 Location: ${esc(location)}</p><p>💰 Total: ₹${money(total)}</p><p>💵 Advance/Paid: ₹${money(advance)}</p><p>🧾 Remaining: ₹${money(remaining)}</p><label>Booking Status</label><select class="status"><option>Pending</option><option>Confirmed</option><option>Completed</option><option>Cancelled</option></select><button class="updateStatus">Update Status</button><button class="editAmount">Edit Total Amount</button><button class="editAdvance">Edit Advance/Paid Amount</button><button class="editDetails">Edit Booking Details</button><button class="addPayment">➕ Add Payment</button><button class="paymentHistory">Payment History</button><button class="cancelBooking btn-secondary">❌ Cancel Booking</button><button class="deleteBooking btn-danger">🗑️ Delete Booking</button>`;
         const select=card.querySelector(".status");select.value=status;
         card.querySelector(".updateStatus").onclick=async()=>{try{await item.ref.update({"Booking Status":select.value});alert("Booking status updated!");loadBookings();}catch(e){alert(e.message);}};
         card.querySelector(".editAmount").onclick=async()=>{const input=prompt("Enter Total Amount",total);if(input===null)return;const amount=Number(input);if(!Number.isFinite(amount)||amount<advance){alert("Total must be a valid amount and cannot be less than paid amount.");return;}try{await item.ref.update({"Total Amount":amount,"Remaining Amount":amount-advance});alert("Total amount updated!");loadBookings();}catch(e){alert(e.message);}};
         card.querySelector(".editAdvance").onclick=async()=>{const input=prompt("Enter Paid/Advance Amount",advance);if(input===null)return;const amount=Number(input);if(!Number.isFinite(amount)||amount<0||amount>total){alert("Invalid paid amount.");return;}try{await item.ref.update({"Advance Amount":amount,"Remaining Amount":total-amount});alert("Paid amount updated!");loadBookings();}catch(e){alert(e.message);}};
         card.querySelector(".editDetails").onclick=async()=>{const newName=prompt("Enter Customer Name",name);if(newName===null)return;const newPhone=prompt("Enter Mobile Number",phone);if(newPhone===null)return;const newEvent=prompt("Enter Event Type",event);if(newEvent===null)return;const newLocation=prompt("Enter Event Location",location);if(newLocation===null)return;try{await item.ref.update({"Customer name":newName,"Customer phone":newPhone,"Event type":newEvent,"Event Address":newLocation});alert("Booking details updated successfully!");loadBookings();}catch(e){alert(e.message);}};
         card.querySelector(".paymentHistory").onclick=async()=>{try{const fresh=await item.ref.get();showPaymentHistory(fresh.data()||{});}catch(e){alert(e.message);}};
+        card.querySelector(".cancelBooking").onclick=async()=>{
+          if(status==="Cancelled"){alert("This booking is already cancelled.");return;}
+          if(!confirm("Cancel booking for "+name+" ("+phone+")? The booking record and payment history will be kept."))return;
+          try{
+            await item.ref.update({"Booking Status":"Cancelled","Cancelled At":firebase.firestore.FieldValue.serverTimestamp()});
+            alert("Booking cancelled. The record and payment history are preserved.");
+            loadBookings();
+          }catch(e){alert("Could not cancel booking: "+e.message);}
+        };
+        card.querySelector(".deleteBooking").onclick=async()=>{
+          const paidNow=Number(advance||0);
+          const historyNow=Array.isArray(b["Payment History"])?b["Payment History"]:[];
+          if(paidNow>0||historyNow.length>0){
+            alert("This booking has payment records. For safety, it cannot be permanently deleted. Use Cancel Booking instead so the payment history is preserved.");
+            return;
+          }
+          if(!confirm("Permanently delete booking for "+name+" ("+phone+")? This cannot be undone."))return;
+          try{
+            await item.ref.delete();
+            alert("Booking deleted.");
+            loadBookings();
+          }catch(e){alert("Could not delete booking: "+e.message);}
+        };
         card.querySelector(".addPayment").onclick=async()=>{
           const input=prompt("Enter Payment Amount");if(input===null)return;const amount=Number(input);if(!Number.isFinite(amount)||amount<=0){alert("Invalid payment amount");return;}
           const method=prompt("Payment Method (Cash/UPI/Bank)","UPI");if(method===null)return;const note=prompt("Payment Note","Payment");if(note===null)return;
