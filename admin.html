@@ -12,6 +12,11 @@ header{background:var(--wine);color:#fff;padding:20px;text-align:center}header h
 input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;border-radius:8px;font-size:16px}input,select{border:1px solid #ddd;background:#fff;color:var(--ink)}button{background:var(--wine);color:white;border:0;font-weight:bold;cursor:pointer}button:active{opacity:.85}.small{font-size:13px;color:#777}#dashboard{display:none}
 .btn-secondary{background:#555}.btn-danger{background:#a83232}.btn-success{background:#287c45}.pending-card{background:#fff3cd;border:1px solid #ead68a}
 .match-select{background:#fff;border:2px solid #c99a82}.warning-text{color:#8a4b00;font-weight:bold}
+.folder-grid{display:grid;grid-template-columns:1fr;gap:12px;margin:18px 0}
+.booking-folder{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;min-height:82px;padding:20px;border-radius:16px;background:#7d365a;color:#fff;font-size:19px;box-shadow:0 3px 12px #0002}
+.booking-folder span{background:#fff;color:#7d365a;border-radius:30px;min-width:34px;padding:6px 10px;text-align:center;font-size:15px}
+.cancelled-folder{background:#555}
+.folder-panel{margin-top:18px}
 </style>
 </head>
 <body>
@@ -24,7 +29,21 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
   </div>
   <div id="dashboard">
     <button onclick="loadBookings()">🔄 Refresh Bookings</button><button class="btn-secondary" onclick="logout()">Logout</button>
-    <div id="pendingPayments"></div><h2>📋 Active Bookings</h2><div id="bookingList"></div><h2>❌ Cancelled Bookings</h2><div id="cancelledBookingList"></div>
+    <div id="pendingPayments"></div>
+    <div class="folder-grid">
+      <button class="booking-folder" onclick="openBookingFolder('active')">📁 Active Bookings <span id="activeCount">0</span></button>
+      <button class="booking-folder cancelled-folder" onclick="openBookingFolder('cancelled')">📁 Cancelled Bookings <span id="cancelledCount">0</span></button>
+    </div>
+    <section id="activeFolder" class="folder-panel" style="display:none">
+      <h2>📋 Active Bookings</h2>
+      <button class="btn-secondary" onclick="closeBookingFolders()">← Back to Folders</button>
+      <div id="bookingList"></div>
+    </section>
+    <section id="cancelledFolder" class="folder-panel" style="display:none">
+      <h2>❌ Cancelled Bookings</h2>
+      <button class="btn-secondary" onclick="closeBookingFolders()">← Back to Folders</button>
+      <div id="cancelledBookingList"></div>
+    </section>
   </div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -77,6 +96,19 @@ function showPaymentHistory(data){
   overlay.querySelector(".closePaymentHistory").onclick=()=>overlay.remove();overlay.onclick=e=>{if(e.target===overlay)overlay.remove();};
 }
 
+function openBookingFolder(folder){
+  document.querySelector(".folder-grid").style.display="none";
+  document.getElementById("activeFolder").style.display=folder==="active"?"block":"none";
+  document.getElementById("cancelledFolder").style.display=folder==="cancelled"?"block":"none";
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function closeBookingFolders(){
+  document.getElementById("activeFolder").style.display="none";
+  document.getElementById("cancelledFolder").style.display="none";
+  document.querySelector(".folder-grid").style.display="grid";
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
 async function loadBookings(setupLiveListener=true){
   const list=document.getElementById("bookingList");const cancelledList=document.getElementById("cancelledBookingList");list.innerHTML="Loading bookings...";cancelledList.innerHTML="Loading cancelled bookings...";
   try{
@@ -89,7 +121,7 @@ async function loadBookings(setupLiveListener=true){
         console.error("Live booking listener error:",error);
       });
     }
-    if(snapshot.empty){list.innerHTML="<div class='card'>No active bookings found.</div>";cancelledList.innerHTML="<div class='card'>No cancelled bookings.</div>";}
+    if(snapshot.empty){document.getElementById("activeCount").textContent="0";document.getElementById("cancelledCount").textContent="0";list.innerHTML="<div class='card'>No active bookings found.</div>";cancelledList.innerHTML="<div class='card'>No cancelled bookings.</div>";}
     else{
       list.innerHTML="";cancelledList.innerHTML="";
       bookingCache.forEach(item=>{
@@ -136,6 +168,8 @@ async function loadBookings(setupLiveListener=true){
         };
         if(status==="Cancelled"){cancelledList.appendChild(card);}else{list.appendChild(card);}
       });
+      document.getElementById("activeCount").textContent=bookingCache.filter(x=>(x.data["Booking Status"]||x.data.Status||"Pending")!=="Cancelled").length;
+      document.getElementById("cancelledCount").textContent=bookingCache.filter(x=>(x.data["Booking Status"]||x.data.Status||"Pending")==="Cancelled").length;
       if(!cancelledList.children.length)cancelledList.innerHTML="<div class='card'>No cancelled bookings.</div>";
       if(!list.children.length)list.innerHTML="<div class='card'>No active bookings found.</div>";
     }
