@@ -449,10 +449,30 @@ function showPaymentHistory(data){
   let html=`<div style="background:#fff7f8;width:100%;max-width:500px;max-height:85vh;overflow:auto;border-radius:20px;padding:20px;font-family:Arial;color:#39252f">
   <h2 style="text-align:center;color:#7d365a">💰 Payment History</h2><div style="background:#7d365a;color:white;padding:18px;border-radius:15px;text-align:center;margin-bottom:15px"><div>TOTAL PAID</div><div style="font-size:28px;font-weight:bold">₹${money(totalPaid)}</div></div>`;
   if(!payments.length)html+="<p>No payment records found.</p>";
-  else payments.forEach((p,i)=>{html+=`<div style="background:white;border:1px solid #ead5df;border-radius:14px;padding:14px;margin-bottom:12px"><div style="font-size:21px;font-weight:bold;color:#7d365a">${i+1}. ₹${money(p.amount)}</div><div style="margin-top:8px">📅 Date: ${esc(p.date||"-")}</div><div>💳 Method: ${esc(p.method||"-")}</div><div>📝 Note: ${esc(p.note||"-")}</div></div>`;});
+  else payments.forEach((p,i)=>{html+=`<div style="background:white;border:1px solid #ead5df;border-radius:14px;padding:14px;margin-bottom:12px"><div style="font-size:21px;font-weight:bold;color:#7d365a">${i+1}. ₹${money(p.amount)}</div><div style="margin-top:8px">📅 Date: ${esc(p.date||"-")}</div><div>💳 Method: ${esc(p.method||"-")}</div><div>📝 Note: ${esc(p.note||"-")}</div><button type="button" class="paymentReceiptBtn" data-index="${i}" style="margin-top:9px">🧾 Receipt PDF / WhatsApp</button></div>`;});
   html+=`<button class="closePaymentHistory" style="display:block;margin:15px auto 0;padding:12px 30px;background:#7d365a;color:white;border:none;border-radius:10px;font-size:16px">CLOSE</button></div>`;
   overlay.innerHTML=html;document.body.appendChild(overlay);
+  overlay.querySelectorAll(".paymentReceiptBtn").forEach(btn=>{btn.onclick=()=>createPaymentReceipt(data,payments[Number(btn.dataset.index)],Number(btn.dataset.index));});
   overlay.querySelector(".closePaymentHistory").onclick=()=>overlay.remove();overlay.onclick=e=>{if(e.target===overlay)overlay.remove();};
+}
+
+function createPaymentReceipt(booking,payment,index){
+  const receiptNo=`MER-${String(booking["Customer phone"]||"0000").slice(-4)}-${String(index+1).padStart(3,"0")}`;
+  const customer=booking["Customer name"]||"Customer";
+  const phone=booking["Customer phone"]||"-";
+  const event=booking["Event type"]||"-";
+  const eventDate=booking["Event Date"]||"-";
+  const amount=Number(payment.amount||0);
+  const remaining=Number(booking["Remaining Amount"]||0);
+  const date=payment.date||new Date().toLocaleDateString("en-IN");
+  const method=payment.method||"-";
+  const note=payment.note||"-";
+  const shareText=`MAGIC EVENTS & DECORATORS\nPayment Receipt: ${receiptNo}\nCustomer: ${customer}\nEvent: ${event}\nPayment Received: ₹${money(amount)}\nDate: ${date}\nMethod: ${method}\nCurrent Remaining Amount: ₹${money(remaining)}\nThank you!`;
+  const w=window.open("","_blank");
+  if(!w){alert("Receipt उघडण्यासाठी Pop-ups allow करा.");return;}
+  const safe=esc;
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Payment Receipt ${safe(receiptNo)}</title><style>body{font-family:Arial,sans-serif;color:#39252f;background:#fff;padding:22px;max-width:620px;margin:20px auto}.receipt{border:2px solid #7d365a;border-radius:16px;padding:22px}h1{color:#7d365a;text-align:center;font-size:23px;margin:4px 0}h2{text-align:center;font-size:17px;margin:6px 0 20px}.line{border-bottom:1px dashed #c9a8b7;padding:10px 0;display:flex;justify-content:space-between;gap:12px}.amount{font-size:24px;color:#7d365a;font-weight:bold}.thanks{text-align:center;margin-top:22px;color:#7d365a;font-weight:bold}.actions{display:flex;gap:10px;margin-top:18px}.actions button{flex:1;padding:12px;border:0;border-radius:8px;background:#7d365a;color:#fff;font-weight:bold;font-size:14px}@media print{body{margin:0;padding:8px}.actions{display:none}.receipt{border:1px solid #7d365a}}</style></head><body><div class="receipt"><h1>✨ MAGIC EVENTS &amp; DECORATORS</h1><h2>PAYMENT RECEIPT</h2><div class="line"><span>Receipt No.</span><b>${safe(receiptNo)}</b></div><div class="line"><span>Customer Name</span><b>${safe(customer)}</b></div><div class="line"><span>Mobile</span><b>${safe(phone)}</b></div><div class="line"><span>Event</span><b>${safe(event)}</b></div><div class="line"><span>Event Date</span><b>${safe(eventDate)}</b></div><div class="line"><span>Payment Date</span><b>${safe(date)}</b></div><div class="line"><span>Payment Method</span><b>${safe(method)}</b></div><div class="line"><span>Note</span><b>${safe(note)}</b></div><div class="line"><span>Amount Received</span><b class="amount">₹${money(amount)}</b></div><div class="line"><span>Current Remaining Amount</span><b>₹${money(remaining)}</b></div><p class="thanks">Thank you for choosing us!</p></div><div class="actions"><button onclick="window.print()">📄 Print / Save PDF</button><button id="shareReceipt">🟢 WhatsApp</button></div><script>document.getElementById('shareReceipt').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(${JSON.stringify(shareText)}),'_blank');<\/script></body></html>`);
+  w.document.close();
 }
 
 function openPendingFolder(){
