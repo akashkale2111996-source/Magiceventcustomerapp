@@ -31,6 +31,17 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
   </div>
   <div id="dashboard">
     <button onclick="loadBookings()">🔄 Refresh Bookings</button><button class="btn-secondary" onclick="logout()">Logout</button>
+    <div class="card" id="monthlyReportCard">
+      <h2>📊 Monthly Business Report</h2>
+      <label for="reportMonth">Select Month</label>
+      <input type="month" id="reportMonth">
+      <label for="deletedBackupFiles">Import Deleted Booking JSON Backups</label>
+      <input type="file" id="deletedBackupFiles" accept=".json,application/json" multiple>
+      <button onclick="importDeletedBookingBackups()">📥 Import Backup Files</button>
+      <small id="backupImportStatus">Imported backups are saved on this device for monthly reports.</small>
+      <button onclick="generateMonthlyReport()">View Monthly Report</button>
+      <div id="monthlyReportResult"></div>
+    </div>
     <div class="pending-folder-grid">
       <button class="booking-folder pending-folder" onclick="openPendingFolder()">💰 Pending Payments <span id="pendingPaymentCount">0</span></button>
     </div>
@@ -53,13 +64,6 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       <button class="btn-secondary" onclick="closeBookingFolders()">← Back to Folders</button>
       <div id="cancelledBookingList"></div>
     </section>
-    <div class="card" id="monthlyReportCard">
-      <h2>📊 Monthly Business Report</h2>
-      <label for="reportMonth">Select Month</label>
-      <input type="month" id="reportMonth">
-      <button onclick="generateMonthlyReport()">View Monthly Report</button>
-      <div id="monthlyReportResult"></div>
-    </div>
   </div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -118,6 +122,37 @@ function reportDate(value){
   }
   return null;
 }
+
+function getDeletedBookingBackups(){
+  try{return JSON.parse(localStorage.getItem("magicDeletedBookingBackups")||"[]");}
+  catch(e){return [];}
+}
+async function importDeletedBookingBackups(){
+  const input=document.getElementById("deletedBackupFiles");
+  const status=document.getElementById("backupImportStatus");
+  const files=Array.from(input.files||[]);
+  if(!files.length){alert("Please select downloaded JSON backup files.");return;}
+  const saved=getDeletedBookingBackups();
+  let added=0, skipped=0;
+  for(const file of files){
+    try{
+      const parsed=JSON.parse(await file.text());
+      const booking=parsed.booking||parsed;
+      const id=String(parsed.bookingId||booking.bookingId||file.name);
+      if(!booking || typeof booking!=="object" || !("Payment History" in booking)){skipped++;continue;}
+      if(saved.some(x=>String(x.bookingId)===id)){skipped++;continue;}
+      saved.push({bookingId:id,backedUpAt:parsed.backedUpAt||new Date().toISOString(),booking});
+      added++;
+    }catch(e){skipped++;}
+  }
+  try{
+    localStorage.setItem("magicDeletedBookingBackups",JSON.stringify(saved));
+    status.textContent=`Saved ${saved.length} deleted booking backup(s) on this device.`;
+    alert(`${added} backup(s) imported. ${skipped} skipped (duplicate or invalid).`);
+    input.value="";
+  }catch(e){alert("Device storage is full. Remove some old backups or import fewer files.");}
+}
+
 function generateMonthlyReport(){
   const month=document.getElementById("reportMonth").value;
   const box=document.getElementById("monthlyReportResult");
@@ -131,24 +166,28 @@ function generateMonthlyReport(){
   });
   let collected=0, paymentCount=0;
   const paymentRows=[];
-  bookingCache.forEach(x=>{
+  const archived=getDeletedBookingBackups();
+  const activeIds=new Set(bookingCache.map(x=>String(x.id)));
+  const allRecords=[
+    ...bookingCache.map(x=>({id:String(x.id),data:x.data||{},archived:false})),
+    ...archived.filter(x=>!activeIds.has(String(x.bookingId))).map(x=>({id:String(x.bookingId),data:x.booking||{},archived:true}))
+  ];
+  allRecords.forEach(x=>{
     const b=x.data||{}, history=Array.isArray(b["Payment History"])?b["Payment History"]:[];
-    if(history.length){
-      history.forEach(p=>{
-        const d=reportDate(p.date||p.createdAt||p.timestamp);
-        if(inMonth(d)){
-          const amount=Number(p.amount||0);
-          collected+=amount;paymentCount++;
-          paymentRows.push({date:d,customer:bookingName(b),phone:bookingPhone(b),event:bookingEvent(b),amount,method:p.method||"-",note:p.note||""});
-        }
-      });
-    }
+    history.forEach(p=>{
+      const d=reportDate(p.date||p.createdAt||p.timestamp);
+      if(inMonth(d)){
+        const amount=Number(p.amount||0);
+        collected+=amount;paymentCount++;
+        paymentRows.push({date:d,customer:bookingName(b),phone:bookingPhone(b),event:bookingEvent(b),amount,method:p.method||"-",note:p.note||"",archived:x.archived});
+      }
+    });
   });
   const bookingValue=monthBookings.reduce((s,x)=>s+Number((x.data||{})["Total Amount"]||0),0);
   const remaining=monthBookings.reduce((s,x)=>s+Number((x.data||{})["Remaining Amount"]||0),0);
   const cancelled=monthBookings.filter(x=>(x.data["Booking Status"]||x.data.Status||"Pending")==="Cancelled").length;
   const fmt=n=>"₹"+money(n);
-  box.innerHTML=`<div class="card"><p><b>Bookings created/event month:</b> ${monthBookings.length}</p><p><b>Cancelled bookings:</b> ${cancelled}</p><p><b>Total booking value:</b> ${fmt(bookingValue)}</p><p><b>Payments received this month:</b> ${fmt(collected)} (${paymentCount} entries)</p><p><b>Remaining amount on this month's bookings:</b> ${fmt(remaining)}</p><button onclick="printMonthlyReport()">📄 Print / Save Monthly PDF</button></div>`;
+  box.innerHTML=`<div class="card"><p><b>Bookings created/event month:</b> ${monthBookings.length}</p><p><b>Cancelled bookings:</b> ${cancelled}</p><p><b>Total booking value:</b> ${fmt(bookingValue)}</p><p><b>Payments received this month:</b> ${fmt(collected)} (${paymentCount} entries)</p><p><b>Remaining amount on this month's bookings:</b> ${fmt(remaining)}</p><p><b>Deleted booking backups included:</b> ${archived.length}</p><button onclick="printMonthlyReport()">📄 Print / Save Monthly PDF</button></div>`;
   window.currentMonthlyReport={month,monthBookings,collected,paymentCount,bookingValue,remaining,cancelled,paymentRows};
 }
 function printMonthlyReport(){
@@ -156,10 +195,10 @@ function printMonthlyReport(){
   if(!r){alert("First view the monthly report.");return;}
   const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const title=new Date(Number(r.month.slice(0,4)),Number(r.month.slice(5))-1,1).toLocaleDateString("en-IN",{month:"long",year:"numeric"});
-  const rows=r.paymentRows.map((p,i)=>`<tr><td>${i+1}</td><td>${safe(p.date.toLocaleDateString("en-IN"))}</td><td>${safe(p.customer)}</td><td>${safe(p.phone)}</td><td>${safe(p.event)}</td><td>₹${money(p.amount)}</td><td>${safe(p.method)}</td><td>${safe(p.note)}</td></tr>`).join("");
+  const rows=r.paymentRows.map((p,i)=>`<tr><td>${i+1}</td><td>${safe(p.date.toLocaleDateString("en-IN"))}</td><td>${safe(p.customer)}</td><td>${safe(p.phone)}</td><td>${safe(p.event)}</td><td>₹${money(p.amount)}</td><td>${safe(p.method)}</td><td>${safe(p.note)}${p.archived?" (Deleted booking backup)":""}</td></tr>`).join("");
   const w=window.open("","_blank");
   if(!w){alert("Allow pop-ups to open the PDF report.");return;}
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Monthly Business Report</title><style>body{font-family:Arial;padding:22px;color:#39252f}h1,h2{color:#7d365a}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #ccc;padding:7px;text-align:left;font-size:11px}th{background:#f6e8ef}.summary{line-height:1.8}@media print{button{display:none}}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Monthly Business Report - ${safe(title)}</h2><div class="summary"><b>Bookings:</b> ${r.monthBookings.length}<br><b>Cancelled bookings:</b> ${r.cancelled}<br><b>Total booking value:</b> ₹${money(r.bookingValue)}<br><b>Payments received this month:</b> ₹${money(r.collected)} (${r.paymentCount} entries)<br><b>Remaining on this month's bookings:</b> ₹${money(r.remaining)}</div><h2>Payments Received</h2><table><thead><tr><th>No.</th><th>Date</th><th>Customer</th><th>Mobile</th><th>Event</th><th>Amount</th><th>Method</th><th>Note</th></tr></thead><tbody>${rows||'<tr><td colspan="8">No payment entries recorded for this month</td></tr>'}</tbody></table><p><small>Generated on ${safe(new Date().toLocaleString("en-IN"))}</small></p><button onclick="window.print()">Print / Save as PDF</button><script>setTimeout(()=>window.print(),500)<\/script></body></html>`);
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Monthly Business Report</title><style>body{font-family:Arial;padding:22px;color:#39252f}h1,h2{color:#7d365a}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #ccc;padding:7px;text-align:left;font-size:11px}th{background:#f6e8ef}.summary{line-height:1.8}@media print{button{display:none}}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Monthly Business Report - ${safe(title)}</h2><div class="summary"><b>Bookings:</b> ${r.monthBookings.length}<br><b>Cancelled bookings:</b> ${r.cancelled}<br><b>Total booking value:</b> ₹${money(r.bookingValue)}<br><b>Payments received this month:</b> ₹${money(r.collected)} (${r.paymentCount} entries)<br><b>Remaining on this month's bookings:</b> ₹${money(r.remaining)}<br><b>Deleted booking backups included:</b> ${getDeletedBookingBackups().length}</div><h2>Payments Received</h2><table><thead><tr><th>No.</th><th>Date</th><th>Customer</th><th>Mobile</th><th>Event</th><th>Amount</th><th>Method</th><th>Note</th></tr></thead><tbody>${rows||'<tr><td colspan="8">No payment entries recorded for this month</td></tr>'}</tbody></table><p><small>Generated on ${safe(new Date().toLocaleString("en-IN"))}</small></p><button onclick="window.print()">Print / Save as PDF</button><script>setTimeout(()=>window.print(),500)<\/script></body></html>`);
   w.document.close();
 }
 
