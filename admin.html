@@ -35,28 +35,28 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
 #bottomLogout{display:block;width:100%;padding:13px;margin-top:22px}
 
 /* Compact Monthly and Yearly report panels for mobile */
-#monthlyReportCard,#yearlyReportCard,#pendingReportCard{
+#monthlyReportCard,#yearlyReportCard,#pendingReportCard,#bookingCalendarCard{
   padding:12px!important;
   margin:12px 0!important;
   border-radius:14px!important;
   gap:7px!important;
 }
-#monthlyReportCard h2,#yearlyReportCard h2,#pendingReportCard h2{
+#monthlyReportCard h2,#yearlyReportCard h2,#pendingReportCard h2,#bookingCalendarCard h2{
   font-size:20px!important;
   line-height:1.2!important;
   margin:2px 0 7px!important;
 }
-#monthlyReportCard label,#yearlyReportCard label,#pendingReportCard label{
+#monthlyReportCard label,#yearlyReportCard label,#pendingReportCard label,#bookingCalendarCard label{
   font-size:14px!important;
   margin:4px 0 2px!important;
 }
-#monthlyReportCard input,#yearlyReportCard input,#pendingReportCard input{
+#monthlyReportCard input,#yearlyReportCard input,#pendingReportCard input,#bookingCalendarCard input{
   min-height:40px!important;
   padding:7px 10px!important;
   font-size:14px!important;
   margin:2px 0 6px!important;
 }
-#monthlyReportCard button,#yearlyReportCard button,#pendingReportCard button{
+#monthlyReportCard button,#yearlyReportCard button,#pendingReportCard button,#bookingCalendarCard button{
   min-height:40px!important;
   padding:8px 11px!important;
   margin:5px 0!important;
@@ -151,6 +151,15 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       <input id="cancelledBookingSearch" type="search" placeholder="🔍 नाव, मोबाईल किंवा Event शोधा..." oninput="filterBookingCards('cancelledBookingList','cancelledBookingSearch')" style="width:100%;padding:12px;border:1px solid #d8bdcb;border-radius:10px;margin:10px 0">
       <div id="cancelledBookingList"></div>
     </section>
+    <div class="card" id="bookingCalendarCard">
+      <h2>📅 Booking Calendar</h2>
+      <label for="bookingCalendarMonth">Select Month</label>
+      <input type="month" id="bookingCalendarMonth">
+      <button type="button" onclick="renderBookingCalendar()">View Calendar</button>
+      <div id="bookingCalendarSummary"></div>
+      <div id="bookingCalendarGrid" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px"></div>
+      <div id="bookingCalendarDetails"></div>
+    </div>
     <div class="card" id="monthlyReportCard">
       <h2>📊 Monthly Business Report</h2>
       <label for="reportMonth">Select Month</label>
@@ -242,6 +251,8 @@ auth.onAuthStateChanged(user=>{
 function showDashboard(){
   document.getElementById("loginBox").style.display="none";
   document.getElementById("dashboard").style.display="block";
+  const calendarMonth=document.getElementById("bookingCalendarMonth");
+  if(calendarMonth && !calendarMonth.value) calendarMonth.value=new Date().toISOString().slice(0,7);
   const monthInput=document.getElementById("reportMonth");
   if(monthInput && !monthInput.value) monthInput.value=new Date().toISOString().slice(0,7);
   const yearInput=document.getElementById("reportYear");
@@ -298,6 +309,63 @@ async function importDeletedBookingBackups(){
   }catch(e){alert("Device storage is full. Remove some old backups or import fewer files.");}
 }
 
+function parseBookingDate(value){
+  const v=String(value||"").trim();
+  if(!v)return null;
+  let m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(m){const d=new Date(Number(m[1]),Number(m[2])-1,Number(m[3]));return isNaN(d)?null:d;}
+  m=v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+  if(m){let y=Number(m[3]);if(y<100)y+=2000;const d=new Date(y,Number(m[2])-1,Number(m[1]));return isNaN(d)?null:d;}
+  return null;
+}
+function renderBookingCalendar(){
+  const month=document.getElementById("bookingCalendarMonth").value;
+  const grid=document.getElementById("bookingCalendarGrid");
+  const summary=document.getElementById("bookingCalendarSummary");
+  const details=document.getElementById("bookingCalendarDetails");
+  if(!month){alert("Select a month first.");return;}
+  const [year,monthNo]=month.split("-").map(Number);
+  const first=new Date(year,monthNo-1,1);
+  const days=new Date(year,monthNo,0).getDate();
+  const offset=first.getDay();
+  const byDay={};
+  (bookingCache||[]).forEach(item=>{
+    const b=item.data||{};
+    const status=b["Booking Status"]||b.Status||"Pending";
+    if(status==="Cancelled")return;
+    const date=parseBookingDate(b["Event Date"]||b["Event date"]||b.date);
+    if(!date||date.getFullYear()!==year||date.getMonth()!==monthNo-1)return;
+    const day=date.getDate();
+    (byDay[day]||(byDay[day]=[])).push({
+      name:bookingName(b),phone:bookingPhone(b),event:bookingEvent(b),
+      date:String(b["Event Date"]||b["Event date"]||b.date||""),
+      status,total:Number(b["Total Amount"]||0),
+      paid:Number(b["Advance Amount"]||0),
+      remaining:Number(b["Remaining Amount"]??(Number(b["Total Amount"]||0)-Number(b["Advance Amount"]||0)))
+    });
+  });
+  const busyDays=Object.values(byDay).filter(a=>a.length>1).length;
+  const total=Object.values(byDay).reduce((n,a)=>n+a.length,0);
+  summary.innerHTML=`<p>या महिन्यातील Active Bookings: <b>${total}</b> · कार्यक्रम असलेले दिवस: <b>${Object.keys(byDay).length}</b> · <b style="color:#b42318">एकाच दिवशी अनेक Booking: ${busyDays}</b></p>`;
+  const names=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  let html=names.map(n=>`<div style="text-align:center;font-weight:bold;font-size:12px;padding:5px 0">${n}</div>`).join("");
+  for(let i=0;i<offset;i++)html+='<div></div>';
+  for(let day=1;day<=days;day++){
+    const count=(byDay[day]||[]).length;
+    const bg=count>1?"#ffe0e0":count===1?"#f6e8ef":"#f7f7f7";
+    html+=`<button type="button" onclick="showBookingCalendarDay(${day})" style="min-width:0;min-height:54px;padding:5px 2px;background:${bg};color:#39252f;border:1px solid #e2d4dc;border-radius:8px;font-size:13px">${day}${count?`<br><b>${count} Booking${count>1?"s":""}</b>`:""}</button>`;
+  }
+  grid.innerHTML=html;
+  window.bookingCalendarData=byDay;
+  window.bookingCalendarMonthLabel=first.toLocaleDateString("en-IN",{month:"long",year:"numeric"});
+  details.innerHTML="<small>टीप: लाल रंगाचा दिवस म्हणजे त्या दिवशी एकापेक्षा जास्त Active Booking आहेत. दिवसावर टॅप करून तपशील पाहा.</small>";
+}
+function showBookingCalendarDay(day){
+  const items=(window.bookingCalendarData||{})[day]||[];
+  const box=document.getElementById("bookingCalendarDetails");
+  if(!items.length){box.innerHTML=`<p>${day} तारखेला Booking नाही.</p>`;return;}
+  box.innerHTML=`<h3>📅 ${day} · ${esc(window.bookingCalendarMonthLabel||"")}</h3>`+items.map((x,i)=>`<div class="card" style="padding:10px;margin:8px 0"><b>${i+1}. ${esc(x.name)}</b><p>📱 ${esc(x.phone||"-")} · 🎉 ${esc(x.event||"-")}</p><p>💰 Total ₹${money(x.total)} · Paid ₹${money(x.paid)} · Remaining ₹${money(x.remaining)}</p><small>Status: ${esc(x.status)}</small></div>`).join("");
+}
 function generateMonthlyReport(){
   const month=document.getElementById("reportMonth").value;
   const box=document.getElementById("monthlyReportResult");
@@ -825,4 +893,4 @@ async function rejectPayment(paymentId){
 }
 </script>
 </body>
-</html>
+  </html>
