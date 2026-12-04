@@ -65,6 +65,13 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       <button onclick="generateMonthlyReport()">View Monthly Report</button>
       <div id="monthlyReportResult"></div>
     </div>
+    <div class="card" id="yearlyReportCard">
+      <h2>📅 Yearly Business Report</h2>
+      <label for="reportYear">Select Year</label>
+      <input type="number" id="reportYear" min="2020" max="2100" step="1">
+      <button onclick="generateYearlyReport()">View Yearly Report</button>
+      <div id="yearlyReportResult"></div>
+    </div>
   </div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -106,6 +113,8 @@ function showDashboard(){
   document.getElementById("dashboard").style.display="block";
   const monthInput=document.getElementById("reportMonth");
   if(monthInput && !monthInput.value) monthInput.value=new Date().toISOString().slice(0,7);
+  const yearInput=document.getElementById("reportYear");
+  if(yearInput && !yearInput.value) yearInput.value=new Date().getFullYear();
   loadBookings();loadPendingPayments();
 }
 
@@ -200,6 +209,53 @@ function printMonthlyReport(){
   const w=window.open("","_blank");
   if(!w){alert("Allow pop-ups to open the PDF report.");return;}
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Monthly Business Report</title><style>body{font-family:Arial;padding:22px;color:#39252f}h1,h2{color:#7d365a}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #ccc;padding:7px;text-align:left;font-size:11px}th{background:#f6e8ef}.summary{line-height:1.8}@media print{button{display:none}}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Monthly Business Report - ${safe(title)}</h2><div class="summary"><b>Bookings:</b> ${r.monthBookings.length}<br><b>Cancelled bookings:</b> ${r.cancelled}<br><b>Total booking value:</b> ₹${money(r.bookingValue)}<br><b>Payments received this month:</b> ₹${money(r.collected)} (${r.paymentCount} entries)<br><b>Remaining on this month's bookings:</b> ₹${money(r.remaining)}<br><b>Deleted booking backups included:</b> ${getDeletedBookingBackups().length}</div><h2>Payments Received</h2><table><thead><tr><th>No.</th><th>Date</th><th>Customer</th><th>Mobile</th><th>Event</th><th>Amount</th><th>Method</th><th>Note</th></tr></thead><tbody>${rows||'<tr><td colspan="8">No payment entries recorded for this month</td></tr>'}</tbody></table><p><small>Generated on ${safe(new Date().toLocaleString("en-IN"))}</small></p><button onclick="window.print()">Print / Save as PDF</button><script>setTimeout(()=>window.print(),500)<\/script></body></html>`);
+  w.document.close();
+}
+
+
+function generateYearlyReport(){
+  const year=Number(document.getElementById("reportYear").value);
+  const box=document.getElementById("yearlyReportResult");
+  if(!Number.isInteger(year)||year<2020||year>2100){alert("Please enter a valid year.");return;}
+  const inYear=d=>!!d && d.getFullYear()===year;
+  const yearBookings=bookingCache.filter(x=>{
+    const b=x.data||{};
+    const d=reportDate(b["Created At"]||b.createdAt||b["Event Date"]||b.date);
+    return inYear(d);
+  });
+  const archived=getDeletedBookingBackups();
+  const activeIds=new Set(bookingCache.map(x=>String(x.id)));
+  const allRecords=[
+    ...bookingCache.map(x=>({id:String(x.id),data:x.data||{},archived:false})),
+    ...archived.filter(x=>!activeIds.has(String(x.bookingId))).map(x=>({id:String(x.bookingId),data:x.booking||{},archived:true}))
+  ];
+  let collected=0,paymentCount=0;
+  const paymentRows=[];
+  allRecords.forEach(x=>{
+    const b=x.data||{},history=Array.isArray(b["Payment History"])?b["Payment History"]:[];
+    history.forEach(p=>{
+      const d=reportDate(p.date||p.createdAt||p.timestamp);
+      if(inYear(d)){
+        const amount=Number(p.amount||0);
+        collected+=amount;paymentCount++;
+        paymentRows.push({date:d,customer:bookingName(b),phone:bookingPhone(b),event:bookingEvent(b),amount,method:p.method||"-",note:p.note||"",archived:x.archived});
+      }
+    });
+  });
+  const bookingValue=yearBookings.reduce((s,x)=>s+Number((x.data||{})["Total Amount"]||0),0);
+  const remaining=yearBookings.reduce((s,x)=>s+Number((x.data||{})["Remaining Amount"]||0),0);
+  const cancelled=yearBookings.filter(x=>(x.data["Booking Status"]||x.data.Status||"Pending")==="Cancelled").length;
+  box.innerHTML=`<div class="card"><p><b>Bookings:</b> ${yearBookings.length}</p><p><b>Cancelled bookings:</b> ${cancelled}</p><p><b>Total booking value:</b> ₹${money(bookingValue)}</p><p><b>Payments received during ${year}:</b> ₹${money(collected)} (${paymentCount} entries)</p><p><b>Remaining on ${year} bookings:</b> ₹${money(remaining)}</p><p><b>Deleted booking backups available:</b> ${archived.length}</p><button onclick="printYearlyReport()">📄 Print / Save Yearly PDF</button></div>`;
+  window.currentYearlyReport={year,yearBookings,collected,paymentCount,bookingValue,remaining,cancelled,paymentRows,archivedCount:archived.length};
+}
+function printYearlyReport(){
+  const r=window.currentYearlyReport;
+  if(!r){alert("First view the yearly report.");return;}
+  const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const rows=r.paymentRows.map((p,i)=>`<tr><td>${i+1}</td><td>${safe(p.date.toLocaleDateString("en-IN"))}</td><td>${safe(p.customer)}</td><td>${safe(p.phone)}</td><td>${safe(p.event)}</td><td>₹${money(p.amount)}</td><td>${safe(p.method)}</td><td>${safe(p.note)}${p.archived?" (Deleted booking backup)":""}</td></tr>`).join("");
+  const w=window.open("","_blank");
+  if(!w){alert("Allow pop-ups to open the yearly report.");return;}
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Yearly Business Report</title><style>body{font-family:Arial;padding:22px;color:#39252f}h1,h2{color:#7d365a}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #ccc;padding:7px;text-align:left;font-size:11px}th{background:#f6e8ef}.summary{line-height:1.8}@media print{button{display:none}}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Yearly Business Report - ${r.year}</h2><div class="summary"><b>Bookings:</b> ${r.yearBookings.length}<br><b>Cancelled bookings:</b> ${r.cancelled}<br><b>Total booking value:</b> ₹${money(r.bookingValue)}<br><b>Payments received:</b> ₹${money(r.collected)} (${r.paymentCount} entries)<br><b>Remaining on yearly bookings:</b> ₹${money(r.remaining)}<br><b>Deleted booking backups available:</b> ${r.archivedCount}</div><h2>Payments Received</h2><table><thead><tr><th>No.</th><th>Date</th><th>Customer</th><th>Mobile</th><th>Event</th><th>Amount</th><th>Method</th><th>Note</th></tr></thead><tbody>${rows||'<tr><td colspan="8">No payment entries recorded for this year</td></tr>'}</tbody></table><p><small>Generated on ${safe(new Date().toLocaleString("en-IN"))}</small></p><button onclick="window.print()">Print / Save as PDF</button><script>setTimeout(()=>window.print(),500)<\/script></body></html>`);
   w.document.close();
 }
 
