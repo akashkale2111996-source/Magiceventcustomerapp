@@ -169,18 +169,36 @@ async function loadBookings(setupLiveListener=true){
           event.stopPropagation();
           const paidNow=Number(advance||0);
           const historyNow=Array.isArray(b["Payment History"])?b["Payment History"]:[];
-          if(paidNow>0||historyNow.length>0){
-            alert("ही Booking Delete करता येणार नाही, कारण Payment History आहे. Payment History सुरक्षित ठेवण्यासाठी Cancel Booking वापरा.");
+          const needsBackup=paidNow>0||historyNow.length>0;
+          const backupKey="magicAdminBackup_"+item.id;
+          if(needsBackup && localStorage.getItem(backupKey)!=="saved"){
+            try{
+              const fresh=await item.ref.get();
+              const backupData={backupType:"Magic Events Booking Payment History Backup",bookingId:item.id,backedUpAt:new Date().toISOString(),booking:fresh.data()||{}};
+              const blob=new Blob([JSON.stringify(backupData,null,2)],{type:"application/json"});
+              const url=URL.createObjectURL(blob);
+              const a=document.createElement("a");
+              a.href=url;
+              a.download="MagicEvents_PaymentBackup_"+item.id+".json";
+              document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+              localStorage.setItem(backupKey,"downloaded");
+              alert("Payment History Backup डाउनलोड सुरू झाले. मोबाइलच्या Downloads मध्ये JSON फाइल तपासा. Backup फाइल सेव्ह झाल्यावर Delete Booking पुन्हा दाबा.");
+            }catch(error){alert("Backup तयार करता आला नाही. Booking सुरक्षित आहे.\n\n"+error.message);}
             return;
           }
-          const confirmed=window.confirm("ही Booking कायमची Delete करायची आहे का? ही कृती परत करता येणार नाही.\n\nCustomer: "+name+"\nMobile: "+phone);
+          if(needsBackup && localStorage.getItem(backupKey)!=="saved" && localStorage.getItem(backupKey)!=="downloaded"){
+            alert("आधी Payment History Backup घ्या.");return;
+          }
+          const warning=needsBackup?"\n\nPayment History Backup डाउनलोड केले आहे. सेव्ह केले आहे याची खात्री करा. Booking आणि तिची Payment History कायमची Delete होईल.":"";
+          const confirmed=window.confirm("ही Booking कायमची Delete करायची आहे का? ही कृती परत करता येणार नाही.\n\nCustomer: "+name+"\nMobile: "+phone+warning);
           if(!confirmed)return;
           const deleteButton=event.currentTarget;
           deleteButton.disabled=true;
           deleteButton.textContent="Deleting...";
           try{
             await item.ref.delete();
-            alert("Booking यशस्वीरित्या Delete झाली.");
+            localStorage.removeItem(backupKey);
+            alert("Booking यशस्वीरित्या Delete झाली. Payment History Backup फाइल Downloads मध्ये सुरक्षित ठेवा.");
             await loadBookings();
           }catch(error){
             deleteButton.disabled=false;
