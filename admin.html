@@ -19,6 +19,20 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
 .folder-panel{margin-top:18px}
 .pending-folder-grid{display:grid;grid-template-columns:1fr;gap:12px;margin:18px 0}
 .pending-folder{background:#b8860b;color:#fff}
+
+
+/* Compact per-order expense layout */
+.bookingExpenses{padding:9px!important;margin-top:10px!important;border-radius:10px!important}
+.bookingExpenses h3{font-size:17px;margin:3px 0 8px}
+.bookingExpenses p{font-size:14px;margin:6px 0}
+.bookingExpenses .expenseItems>div{padding:5px 0!important;gap:5px!important}
+.bookingExpenses .expenseItems b{font-size:14px}
+.bookingExpenses .expenseItems small{font-size:11px}
+.bookingExpenses .expenseItems button{display:inline-block!important;width:auto!important;min-width:54px;padding:5px 9px!important;margin:2px!important;font-size:12px!important;border-radius:6px!important}
+.bookingExpenses .orderExpenseCategory,.bookingExpenses .orderExpenseAmount{width:calc(50% - 5px)!important;min-width:0!important;display:inline-block!important;padding:8px!important;margin:3px 1px!important;font-size:13px!important}
+.bookingExpenses .orderExpenseDate,.bookingExpenses .orderExpenseNote{padding:7px!important;margin:4px 0!important;font-size:13px!important}
+.bookingExpenses .addOrderExpense{width:auto!important;padding:7px 13px!important;margin:5px 0!important;font-size:13px!important}
+#bottomLogout{display:block;width:100%;padding:13px;margin-top:22px}
 </style>
 </head>
 <body>
@@ -30,7 +44,7 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
     <button onclick="login()">Login</button><p id="loginMsg"></p>
   </div>
   <div id="dashboard">
-    <button onclick="loadBookings()">🔄 Refresh Bookings</button><button class="btn-secondary" onclick="logout()">Logout</button>
+    <button onclick="loadBookings()">🔄 Refresh Bookings</button>
 
     <div class="pending-folder-grid">
       <button class="booking-folder pending-folder" onclick="openPendingFolder()">💰 Pending Payments <span id="pendingPaymentCount">0</span></button>
@@ -72,6 +86,7 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       <button onclick="generateYearlyReport()">View Yearly Report</button>
       <div id="yearlyReportResult"></div>
     </div>
+    <button class="btn-secondary" id="bottomLogout" onclick="logout()" style="margin:18px 0 28px">🚪 Logout</button>
   </div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
