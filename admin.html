@@ -142,11 +142,13 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
     <section id="activeFolder" class="folder-panel" style="display:none">
       <h2>📋 Active Bookings</h2>
       <button class="btn-secondary" onclick="closeBookingFolders()">← Back to Folders</button>
+      <input id="activeBookingSearch" type="search" placeholder="🔍 नाव, मोबाईल किंवा Event शोधा..." oninput="filterBookingCards('bookingList','activeBookingSearch')" style="width:100%;padding:12px;border:1px solid #d8bdcb;border-radius:10px;margin:10px 0">
       <div id="bookingList"></div>
     </section>
     <section id="cancelledFolder" class="folder-panel" style="display:none">
       <h2>❌ Cancelled Bookings</h2>
       <button class="btn-secondary" onclick="closeBookingFolders()">← Back to Folders</button>
+      <input id="cancelledBookingSearch" type="search" placeholder="🔍 नाव, मोबाईल किंवा Event शोधा..." oninput="filterBookingCards('cancelledBookingList','cancelledBookingSearch')" style="width:100%;padding:12px;border:1px solid #d8bdcb;border-radius:10px;margin:10px 0">
       <div id="cancelledBookingList"></div>
     </section>
     <div class="card" id="monthlyReportCard">
@@ -205,6 +207,14 @@ function money(value){return Number(value||0).toLocaleString("en-IN");}
 function bookingName(b){return b["Customer name"]||b.customerName||"Not available";}
 function bookingPhone(b){return String(b["Customer phone"]||b.phone||"").trim();}
 function bookingEvent(b){return b["Event type"]||b.event||"";}
+function filterBookingCards(listId,inputId){
+  const query=String(document.getElementById(inputId)?.value||"").trim().toLowerCase();
+  const list=document.getElementById(listId);
+  if(!list)return;
+  list.querySelectorAll(".card[data-search]").forEach(card=>{
+    card.style.display=card.dataset.search.includes(query)?"":"none";
+  });
+}
 async function login(){
   const email=document.getElementById("email").value.trim();
   const password=document.getElementById("password").value;
@@ -572,7 +582,7 @@ async function loadBookings(setupLiveListener=true){
       bookingCache.forEach(item=>{
         const doc={id:item.id,ref:item.ref,data:()=>item.data};
         const b=item.data,name=bookingName(b),phone=bookingPhone(b),event=bookingEvent(b),date=b["Event Date"]||b.date||"",location=b["Event Address"]||b.location||"",total=Number(b["Total Amount"]||0),advance=Number(b["Advance Amount"]||0),remaining=Number(b["Remaining Amount"]??(total-advance)),status=b["Booking Status"]||b.Status||"Pending";
-        const card=document.createElement("div");card.className="card";
+        const card=document.createElement("div");card.className="card";card.dataset.search=[name,phone,event].join(" ").toLowerCase();
         card.innerHTML=`<h3>👤 ${esc(name)}</h3><p>📱 ${esc(phone)}</p><p>🎉 Event: ${esc(event)}</p><p>📅 Date: ${esc(date)}</p><p>📍 Location: ${esc(location)}</p><p>💰 Total: ₹${money(total)}</p><p>💵 Advance/Paid: ₹${money(advance)}</p><p>🧾 Remaining: ₹${money(remaining)}</p><label>Booking Status</label><select class="status"><option>Pending</option><option>Confirmed</option><option>Completed</option><option>Cancelled</option></select><button class="updateStatus">Update Status</button><button class="editAmount">Edit Total Amount</button><button class="editAdvance">Edit Advance/Paid Amount</button><button class="editDetails">Edit Booking Details</button><button class="addPayment">➕ Add Payment</button><button class="paymentHistory">Payment History</button><button type="button" class="paymentReminder" style="background:#25D366;color:#fff">📲 WhatsApp Payment Reminder</button><div class="bookingExpenses" style="margin-top:10px;padding:8px;border:1px solid #e6cbd8;border-radius:10px;background:#fff7f8"><button type="button" class="expenseFoldToggle" aria-expanded="false">🧾 Order Expenses (<span class="expenseCount">0</span>) · ₹<span class="expenseFoldTotal">0</span>　＋</button><div class="expenseDetails" hidden><div class="expenseItems"></div><p><b>Total Expenses: ₹<span class="expenseTotal">0</span></b></p><p><b>Customer Paid: ₹<span class="customerPaid">0</span></b></p><p><b>Net After Expenses: ₹<span class="orderProfit">0</span></b></p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><select class="orderExpenseCategory" style="flex:1;min-width:135px"><option>Decoration</option><option>Travel</option><option>Labour</option><option>Sound</option><option>Catering</option><option>Photography</option><option>Material</option><option>Other</option></select><input class="orderExpenseAmount" type="number" min="1" step="0.01" placeholder="Amount ₹" style="flex:1;min-width:110px"></div><input class="orderExpenseDate" type="date" style="width:100%;margin-top:8px"><input class="orderExpenseNote" type="text" placeholder="Expense note (optional)" style="width:100%;margin-top:8px"><button type="button" class="addOrderExpense">➕ Add Expense</button><button type="button" class="orderExpensePdf">📄 Expense / Profit PDF</button></div></div><button type="button" class="cancelBooking btn-secondary">❌ Cancel Booking</button><button type="button" class="deleteBooking btn-danger">🗑️ Delete Booking</button>`;
         const select=card.querySelector(".status");select.value=status;
         const renderOrderExpenses=()=>{
@@ -815,4 +825,4 @@ async function rejectPayment(paymentId){
 }
 </script>
 </body>
-  </html>
+</html>
