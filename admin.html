@@ -35,28 +35,28 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
 #bottomLogout{display:block;width:100%;padding:13px;margin-top:22px}
 
 /* Compact Monthly and Yearly report panels for mobile */
-#monthlyReportCard,#yearlyReportCard{
+#monthlyReportCard,#yearlyReportCard,#pendingReportCard{
   padding:12px!important;
   margin:12px 0!important;
   border-radius:14px!important;
   gap:7px!important;
 }
-#monthlyReportCard h2,#yearlyReportCard h2{
+#monthlyReportCard h2,#yearlyReportCard h2,#pendingReportCard h2{
   font-size:20px!important;
   line-height:1.2!important;
   margin:2px 0 7px!important;
 }
-#monthlyReportCard label,#yearlyReportCard label{
+#monthlyReportCard label,#yearlyReportCard label,#pendingReportCard label{
   font-size:14px!important;
   margin:4px 0 2px!important;
 }
-#monthlyReportCard input,#yearlyReportCard input{
+#monthlyReportCard input,#yearlyReportCard input,#pendingReportCard input{
   min-height:40px!important;
   padding:7px 10px!important;
   font-size:14px!important;
   margin:2px 0 6px!important;
 }
-#monthlyReportCard button,#yearlyReportCard button{
+#monthlyReportCard button,#yearlyReportCard button,#pendingReportCard button{
   min-height:40px!important;
   padding:8px 11px!important;
   margin:5px 0!important;
@@ -160,6 +160,13 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       <button onclick="generateMonthlyReport()">View Monthly Report</button>
       <div id="monthlyReportResult"></div>
     </div>
+    <div class="card" id="pendingReportCard">
+      <h2>💰 Monthly Pending Payment Report</h2>
+      <label for="pendingReportMonth">Select Event Month</label>
+      <input type="month" id="pendingReportMonth">
+      <button type="button" onclick="generatePendingPaymentReport()">View Pending Payment Report</button>
+      <div id="pendingReportResult"></div>
+    </div>
     <div class="card" id="yearlyReportCard">
       <h2>📅 Yearly Business Report</h2>
       <label for="reportYear">Select Year</label>
@@ -174,6 +181,7 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
+document.addEventListener("DOMContentLoaded",()=>{const el=document.getElementById("pendingReportMonth");if(el)el.value=new Date().toISOString().slice(0,7);});
 const firebaseConfig={
   apiKey:"AIzaSyDOKaxY_kqS-SGGhVU-DWcerx8wmRYmJxk",
   authDomain:"magiceventsadmin.firebaseapp.com",
@@ -395,6 +403,39 @@ function printProfitReport(){
   w.document.close();
 }
 
+function generatePendingPaymentReport(){
+  const month=document.getElementById("pendingReportMonth").value;
+  const box=document.getElementById("pendingReportResult");
+  if(!month){alert("Select a month first.");return;}
+  const rows=(bookingCache||[]).filter(item=>{
+    const b=item.data||{};
+    const status=b["Booking Status"]||b.Status||"Pending";
+    const remaining=Number(b["Remaining Amount"]??(Number(b["Total Amount"]||0)-Number(b["Advance Amount"]||0)));
+    const eventDate=String(b["Event Date"]||b["Event date"]||b.eventDate||"");
+    return status!=="Cancelled" && remaining>0 && eventDate.slice(0,7)===month;
+  }).map(item=>{
+    const b=item.data||{};
+    const total=Number(b["Total Amount"]||0);
+    const paid=Number(b["Advance Amount"]||0);
+    const remaining=Number(b["Remaining Amount"]??(total-paid));
+    return {name:b["Customer name"]||b["Customer Name"]||"Customer",phone:b["Customer phone"]||b["Customer Phone"]||"",event:b["Event type"]||b["Event Type"]||"",date:b["Event Date"]||b["Event date"]||"",total,paid,remaining};
+  });
+  const sum=key=>rows.reduce((n,r)=>n+Number(r[key]||0),0);
+  const monthLabel=new Date(month+"-01T00:00:00").toLocaleDateString("en-IN",{month:"long",year:"numeric"});
+  const fmt=n=>"₹"+money(n);
+  const html=rows.length?rows.map((r,i)=>`<div class="card" style="padding:10px;margin:8px 0"><b>${i+1}. ${esc(r.name)}</b><br>📱 ${esc(r.phone||"-")}<br>🎉 ${esc(r.event||"-")} · 📅 ${esc(r.date||"-")}<br>Total: ${fmt(r.total)} · Paid: ${fmt(r.paid)}<br><b style="color:#7d365a">Remaining: ${fmt(r.remaining)}</b></div>`).join(""):"<div class='card'>या महिन्यात बाकी पेमेंट असलेली Booking नाही.</div>";
+  box.innerHTML=`<div class="card"><b>${esc(monthLabel)}</b><p>Pending Bookings: <b>${rows.length}</b></p><p>Total Booking Amount: <b>${fmt(sum("total"))}</b></p><p>Amount Received: <b>${fmt(sum("paid"))}</b></p><p>💰 Total Remaining: <b>${fmt(sum("remaining"))}</b></p><button type="button" onclick="printPendingPaymentReport()">📄 Print / Save PDF</button></div>${html}`;
+  window.currentPendingPaymentReport={monthLabel,rows,total:sum("total"),paid:sum("paid"),remaining:sum("remaining")};
+}
+function printPendingPaymentReport(){
+  const r=window.currentPendingPaymentReport;
+  if(!r){alert("First view the pending payment report.");return;}
+  const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const rows=r.rows.map((x,i)=>`<tr><td>${i+1}</td><td>${safe(x.name)}</td><td>${safe(x.phone)}</td><td>${safe(x.event)}</td><td>${safe(x.date)}</td><td>₹${money(x.total)}</td><td>₹${money(x.paid)}</td><td>₹${money(x.remaining)}</td></tr>`).join("");
+  const w=window.open("","_blank");if(!w){alert("Allow pop-ups to open the PDF report.");return;}
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pending Payment Report</title><style>body{font-family:Arial;padding:20px;color:#39252f}h1,h2{color:#7d365a}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:7px;font-size:11px;text-align:left}th{background:#f6e8ef}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Pending Payment Report - ${safe(r.monthLabel)}</h2><p>Bookings: ${r.rows.length} | Total: ₹${money(r.total)} | Paid: ₹${money(r.paid)} | Remaining: ₹${money(r.remaining)}</p><table><tr><th>No.</th><th>Customer</th><th>Mobile</th><th>Event</th><th>Date</th><th>Total</th><th>Paid</th><th>Remaining</th></tr>${rows}</table><button onclick="window.print()">Print / Save PDF</button></body></html>`);
+  w.document.close();
+}
 function generateYearlyReport(){
   const year=Number(document.getElementById("reportYear").value);
   const box=document.getElementById("yearlyReportResult");
@@ -774,4 +815,4 @@ async function rejectPayment(paymentId){
 }
 </script>
 </body>
-</html>
+  </html>
