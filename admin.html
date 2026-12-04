@@ -17,6 +17,8 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
 .booking-folder span{background:#fff;color:#7d365a;border-radius:30px;min-width:34px;padding:6px 10px;text-align:center;font-size:15px}
 .cancelled-folder{background:#555}
 .folder-panel{margin-top:18px}
+.pending-folder-grid{display:grid;grid-template-columns:1fr;gap:12px;margin:18px 0}
+.pending-folder{background:#b8860b;color:#fff}
 </style>
 </head>
 <body>
@@ -29,7 +31,14 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
   </div>
   <div id="dashboard">
     <button onclick="loadBookings()">🔄 Refresh Bookings</button><button class="btn-secondary" onclick="logout()">Logout</button>
-    <div id="pendingPayments"></div>
+    <div class="pending-folder-grid">
+      <button class="booking-folder pending-folder" onclick="openPendingFolder()">💰 Pending Payments <span id="pendingPaymentCount">0</span></button>
+    </div>
+    <section id="pendingPaymentFolder" class="folder-panel" style="display:none">
+      <h2>💰 Pending Payments Approval</h2>
+      <button class="btn-secondary" onclick="closePendingFolder()">← Back to Folders</button>
+      <div id="pendingPayments"></div>
+    </section>
     <div class="folder-grid">
       <button class="booking-folder" onclick="openBookingFolder('active')">📁 Active Bookings <span id="activeCount">0</span></button>
       <button class="booking-folder cancelled-folder" onclick="openBookingFolder('cancelled')">📁 Cancelled Bookings <span id="cancelledCount">0</span></button>
@@ -94,6 +103,17 @@ function showPaymentHistory(data){
   html+=`<button class="closePaymentHistory" style="display:block;margin:15px auto 0;padding:12px 30px;background:#7d365a;color:white;border:none;border-radius:10px;font-size:16px">CLOSE</button></div>`;
   overlay.innerHTML=html;document.body.appendChild(overlay);
   overlay.querySelector(".closePaymentHistory").onclick=()=>overlay.remove();overlay.onclick=e=>{if(e.target===overlay)overlay.remove();};
+}
+
+function openPendingFolder(){
+  document.querySelector(".pending-folder-grid").style.display="none";
+  document.getElementById("pendingPaymentFolder").style.display="block";
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function closePendingFolder(){
+  document.getElementById("pendingPaymentFolder").style.display="none";
+  document.querySelector(".pending-folder-grid").style.display="grid";
+  window.scrollTo({top:0,behavior:"smooth"});
 }
 
 function openBookingFolder(folder){
@@ -181,7 +201,7 @@ async function loadBookings(setupLiveListener=true){
 async function loadPendingPayments(){
   const box=document.getElementById("pendingPayments");box.innerHTML="⏳ Loading pending payments...";
   try{
-    const snapshot=await db.collection("PendingPayments").where("status","==","Pending").get();
+    const snapshot=await db.collection("PendingPayments").where("status","==","Pending").get();\n    document.getElementById("pendingPaymentCount").textContent=snapshot.size;
     if(snapshot.empty){box.innerHTML="<div class='card'><h3>💰 No Pending Payments</h3></div>";return;}
     let html="<h2>💰 Pending Payments Approval</h2>";
     snapshot.forEach(paymentDoc=>{
