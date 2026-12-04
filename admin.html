@@ -610,11 +610,11 @@ async function loadBookings(setupLiveListener=true){
         card.querySelector(".paymentReminder").onclick=()=>{
           const currentRemaining=Number(item.data["Remaining Amount"]??(total-advance));
           const currentStatus=item.data["Booking Status"]||item.data.Status||"Pending";
-          const cleanPhone=String(phone||"").replace(/\\D/g,"");
+          const cleanPhone=String(phone||"").replace(/\D/g,"");
           if(currentStatus==="Cancelled"){alert("Cancelled booking साठी reminder पाठवू नका.");return;}
           if(currentRemaining<=0){alert("या Booking ची बाकी रक्कम नाही.");return;}
-          if(!/^\\d{10}$/.test(cleanPhone)){alert("Customer mobile number 10 digits असावा.");return;}
-          const msg=`नमस्कार ${name},\\n\\nMagic Events & Decorators कडून आपल्या ${event} कार्यक्रमाच्या पेमेंटची आठवण.\\nएकूण रक्कम: ₹${money(total)}\\nआतापर्यंत भरलेली रक्कम: ₹${money(advance)}\\nबाकी रक्कम: ₹${money(currentRemaining)}\\nकार्यक्रमाची तारीख: ${date||"-"}\\n\\nकृपया सोयीने बाकी रक्कम जमा करावी. धन्यवाद!`;
+          if(!/^\d{10}$/.test(cleanPhone)){alert("Customer mobile number 10 digits असावा.");return;}
+          const msg=`नमस्कार ${name},\\n\\nMagic Events & Decorators कडून आपल्या ${event} कार्यक्रमाच्या पेमेंटची आठवण.\nएकूण रक्कम: ₹${money(total)}\nआतापर्यंत भरलेली रक्कम: ₹${money(advance)}\nबाकी रक्कम: ₹${money(currentRemaining)}\nकार्यक्रमाची तारीख: ${date||"-"}\n\nकृपया सोयीने बाकी रक्कम जमा करावी. धन्यवाद!`;
           window.open("https://wa.me/91"+cleanPhone+"?text="+encodeURIComponent(msg),"_blank");
         };
         card.querySelector(".cancelBooking").onclick=async()=>{
