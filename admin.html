@@ -201,7 +201,8 @@ async function loadBookings(setupLiveListener=true){
 async function loadPendingPayments(){
   const box=document.getElementById("pendingPayments");box.innerHTML="⏳ Loading pending payments...";
   try{
-    const snapshot=await db.collection("PendingPayments").where("status","==","Pending").get();\n    document.getElementById("pendingPaymentCount").textContent=snapshot.size;
+    const snapshot=await db.collection("PendingPayments").where("status","==","Pending").get();
+    document.getElementById("pendingPaymentCount").textContent=snapshot.size;
     if(snapshot.empty){box.innerHTML="<div class='card'><h3>💰 No Pending Payments</h3></div>";return;}
     let html="<h2>💰 Pending Payments Approval</h2>";
     snapshot.forEach(paymentDoc=>{
