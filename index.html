@@ -330,10 +330,6 @@
       z-index: 2;
     }
 
-    #paymentHistoryResults .card {
-      margin-top: 9px;
-    }
-
     #editBookingModal {
       display: none;
       position: fixed;
@@ -1457,6 +1453,10 @@
       }
 
       try {
+        if (!customerDB) {
+          throw new Error("Payment service is unavailable. Please check your internet connection and try again.");
+        }
+
         await customerDB.collection("PendingPayments").add({
           amount,
           utr,
