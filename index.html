@@ -743,6 +743,7 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   
 
@@ -1175,7 +1176,13 @@
           }
         }
       }
-    };
+    ,
+      decoration: { title: "✨ Decoration", images: [], event: "Decoration" },
+      theme: { title: "🎊 Theme Party", images: [], event: "Theme Party" },
+      anniversary: { title: "💐 Anniversary", images: [], event: "Anniversary" },
+      mehendi: { title: "💄 Mehndi & Makeup", images: [], event: "Mehndi & Makeup" },
+      sound: { title: "🔊 Sound System and Lights", images: [], event: "Sound System and Lights" },
+      other: { title: "📂 Other", images: [], event: "Other" }};
 
     let currentAlbum = "";
     let currentFolder = "";
@@ -1245,19 +1252,55 @@
     }
 
     let liveGalleryItems = [];
+    const galleryCategoryMap = {
+      "Birthday": "birthday",
+      "Wedding": "wedding",
+      "Catering Services": "catering",
+      "Decoration": "decoration",
+      "Baby Shower": "baby",
+      "Baby Welcome": "welcome",
+      "Name Ceremony": "nameCeremony",
+      "Car Decoration": "car",
+      "Theme Party": "theme",
+      "Corporate Events": "corporate",
+      "Anniversary": "anniversary",
+      "Mehndi & Makeup": "mehendi",
+      "Anchors": "anchors",
+      "Sound System and Lights": "sound",
+      "Other": "other"
+    };
+
     async function loadCustomerGallery() {
       if (!customerDB) return;
       try {
-        const snap = await customerDB.collection("Gallery").where("active", "==", true).get();
+        const snap = await customerDB.collection("Gallery")
+          .where("active", "==", true).get();
         liveGalleryItems = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+        // Reset only dynamic images, preserving the original built-in album photos.
+        const grouped = {};
         liveGalleryItems.forEach(item => {
-          const key = "live_" + item.id;
-          albumData[key] = {
-            title: "✨ " + (item.title || "New Decoration Photo"),
-            cover: item.imageUrl,
-            images: [item.imageUrl],
-            event: item.category || "Other"
-          };
+          const category = item.category || "Other";
+          (grouped[category] ||= []).push(item.imageUrl);
+        });
+
+        Object.entries(grouped).forEach(([category, urls]) => {
+          const key = galleryCategoryMap[category] || ("live_" + category.replace(/[^a-z0-9]/gi, "_"));
+          if (!albumData[key]) {
+            albumData[key] = {
+              title: "📁 " + category,
+              images: [],
+              event: category
+            };
+          }
+          const builtIn = Array.isArray(albumData[key].builtInImages)
+            ? albumData[key].builtInImages
+            : (albumData[key].images || []);
+          albumData[key].builtInImages = builtIn.filter(url => !String(url).startsWith("https://firebasestorage.googleapis.com/"));
+          albumData[key].images = [...albumData[key].builtInImages, ...urls];
+          if (!albumData[key].cover || String(albumData[key].cover).startsWith("https://firebasestorage.googleapis.com/")) {
+            albumData[key].cover = urls[0];
+          }
         });
         renderGalleryFolders();
       } catch (error) {
@@ -1899,4 +1942,4 @@
     go("home");
   </script>
 </body>
-  </html>
+                                                                                                                                                                    </html>
