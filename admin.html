@@ -154,6 +154,19 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
   <div id="dashboard">
     <button onclick="loadBookings()">🔄 Refresh Bookings</button>
 
+    <div class="card" id="adminGalleryManager">
+      <h2>🖼️ Customer Gallery Manager</h2>
+      <p class="small">Add a public image URL. It will appear in the Customer App gallery.</p>
+      <input id="galleryItemTitle" placeholder="Photo title (e.g. Royal Wedding Stage)">
+      <select id="galleryItemCategory">
+        <option>Wedding</option><option>Birthday</option><option>Decoration</option>
+        <option>Baby Shower</option><option>Car Decoration</option><option>Other</option>
+      </select>
+      <input id="galleryItemUrl" type="url" placeholder="Image URL (https://...)">
+      <button type="button" onclick="addCustomerGalleryItem()">➕ Add Photo to Customer Gallery</button>
+      <div id="adminGalleryItems"></div>
+    </div>
+
     <div class="pending-folder-grid">
       <button class="booking-folder pending-folder" onclick="openPendingFolder()">💰 Pending Payments <span id="pendingPaymentCount">0</span></button>
     </div>
@@ -284,12 +297,12 @@ async function login(){
 function logout(){auth.signOut();}
 auth.onAuthStateChanged(user=>{
   document.getElementById("loginBox").style.display=user?"none":"block";
-  document.getElementById("dashboard").style.display=user?"block":"none";
+  document.getElementById("dashboard").style.display=user?"block":"none"; if(user)loadAdminGalleryItems();
   if(user)showDashboard();
 });
 function showDashboard(){
   document.getElementById("loginBox").style.display="none";
-  document.getElementById("dashboard").style.display="block";
+  document.getElementById("dashboard").style.display="block"; loadAdminGalleryItems();
   const calendarMonth=document.getElementById("bookingCalendarMonth");
   if(calendarMonth && !calendarMonth.value) calendarMonth.value=new Date().toISOString().slice(0,7);
   const monthInput=document.getElementById("reportMonth");
@@ -692,6 +705,45 @@ document.getElementById('shareReceipt').onclick=async()=>{
   w.document.close();
 }
 
+
+async function addCustomerGalleryItem(){
+  const title=document.getElementById("galleryItemTitle").value.trim();
+  const category=document.getElementById("galleryItemCategory").value;
+  const imageUrl=document.getElementById("galleryItemUrl").value.trim();
+  if(!title){alert("Photo title टाका.");return;}
+  if(!/^https:\/\/.+/i.test(imageUrl)){alert("पूर्ण HTTPS image URL टाका.");return;}
+  try{
+    await db.collection("Gallery").add({
+      title,category,imageUrl,active:true,
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    document.getElementById("galleryItemTitle").value="";
+    document.getElementById("galleryItemUrl").value="";
+    alert("Photo Customer Gallery मध्ये add झाला.");
+    loadAdminGalleryItems();
+  }catch(error){alert("Gallery photo save झाला नाही: "+error.message);}
+}
+async function loadAdminGalleryItems(){
+  const box=document.getElementById("adminGalleryItems");
+  if(!box||!db)return;
+  box.textContent="Loading gallery...";
+  try{
+    const snap=await db.collection("Gallery").orderBy("createdAt","desc").get();
+    if(snap.empty){box.textContent="No new gallery photos yet.";return;}
+    box.innerHTML="";
+    snap.forEach(doc=>{
+      const d=doc.data(),row=document.createElement("div");
+      row.style.cssText="padding:10px;border:1px solid #ead5df;border-radius:10px;margin:8px 0;background:#fff";
+      const label=document.createElement("div");
+      label.textContent=(d.title||"Photo")+" • "+(d.category||"Other");
+      const del=document.createElement("button");
+      del.type="button";del.className="btn-danger";del.textContent="Delete Photo";
+      del.onclick=async()=>{if(!confirm("हा फोटो Customer Gallery मधून delete करायचा?"))return;try{await db.collection("Gallery").doc(doc.id).delete();loadAdminGalleryItems();}catch(e){alert(e.message);}};
+      row.append(label,del);box.appendChild(row);
+    });
+  }catch(error){box.textContent="Gallery load error: "+error.message;}
+}
+
 function openPendingFolder(){
   document.querySelector(".pending-folder-grid").style.display="none";
   document.getElementById("pendingPaymentFolder").style.display="block";
@@ -736,7 +788,7 @@ async function loadBookings(setupLiveListener=true){
         const doc={id:item.id,ref:item.ref,data:()=>item.data};
         const b=item.data,name=bookingName(b),phone=bookingPhone(b),event=bookingEvent(b),date=b["Event Date"]||b.date||"",location=b["Event Address"]||b.location||"",total=Number(b["Total Amount"]||0),advance=Number(b["Advance Amount"]||0),remaining=Number(b["Remaining Amount"]??(total-advance)),status=b["Booking Status"]||b.Status||"Pending";
         const card=document.createElement("div");card.className="card";card.dataset.search=[name,phone,event].join(" ").toLowerCase();
-        card.innerHTML=`<h3>👤 ${esc(name)}</h3><p>📱 ${esc(phone)}</p><p>🎉 Event: ${esc(event)}</p><p>📅 Date: ${esc(date)}</p><p>📍 Location: ${esc(location)}</p><p>💰 Total: ₹${money(total)}</p><p>💵 Advance/Paid: ₹${money(advance)}</p><p>🧾 Remaining: ₹${money(remaining)}</p><label>Booking Status</label><select class="status"><option>Pending</option><option>Confirmed</option><option>Decoration Started</option><option>Event Completed</option><option>Completed</option><option>Cancelled</option></select><button class="updateStatus">Update Status</button><button class="editAmount">Edit Total Amount</button><button class="editAdvance">Edit Advance/Paid Amount</button><button class="editDetails">Edit Booking Details</button><button class="addPayment">➕ Add Payment</button><button class="paymentHistory">Payment History</button><button type="button" class="paymentReminder" style="background:#25D366;color:#fff">📲 WhatsApp Payment Reminder</button><div class="bookingExpenses" style="margin-top:10px;padding:8px;border:1px solid #e6cbd8;border-radius:10px;background:#fff7f8"><button type="button" class="expenseFoldToggle" aria-expanded="false">🧾 Order Expenses (<span class="expenseCount">0</span>) · ₹<span class="expenseFoldTotal">0</span>　＋</button><div class="expenseDetails" hidden><div class="expenseItems"></div><p><b>Total Expenses: ₹<span class="expenseTotal">0</span></b></p><p><b>Customer Paid: ₹<span class="customerPaid">0</span></b></p><p><b>Net After Expenses: ₹<span class="orderProfit">0</span></b></p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><select class="orderExpenseCategory" style="flex:1;min-width:135px"><option>Decoration</option><option>Travel</option><option>Labour</option><option>Sound</option><option>Catering</option><option>Photography</option><option>Material</option><option>Other</option></select><input class="orderExpenseAmount" type="number" min="1" step="0.01" placeholder="Amount ₹" style="flex:1;min-width:110px"></div><input class="orderExpenseDate" type="date" style="width:100%;margin-top:8px"><input class="orderExpenseNote" type="text" placeholder="Expense note (optional)" style="width:100%;margin-top:8px"><button type="button" class="addOrderExpense">➕ Add Expense</button><button type="button" class="orderExpensePdf">📄 Expense / Profit PDF</button></div></div><button type="button" class="cancelBooking btn-secondary">❌ Cancel Booking</button><button type="button" class="deleteBooking btn-danger">🗑️ Delete Booking</button>`;
+        card.innerHTML=`<h3>👤 ${esc(name)}</h3><p>📱 ${esc(phone)}</p><p>🎉 Event: ${esc(event)}</p><p>📅 Date: ${esc(date)}</p><p>📍 Location: ${esc(location)}</p><p>💰 Total: ₹${money(total)}</p><p>💵 Advance/Paid: ₹${money(advance)}</p><p>🧾 Remaining: ₹${money(remaining)}</p><label>Booking Status</label><select class="status"><option>Pending</option><option>Confirmed</option><option>Decoration Started</option><option>Event Completed</option><option>Completed</option><option>Cancelled</option></select><button class="updateStatus">Update Status</button><button type="button" class="sendQuotation">🧾 Create / Send Digital Quotation</button><button class="editAmount">Edit Total Amount</button><button class="editAdvance">Edit Advance/Paid Amount</button><button class="editDetails">Edit Booking Details</button><button class="addPayment">➕ Add Payment</button><button class="paymentHistory">Payment History</button><button type="button" class="paymentReminder" style="background:#25D366;color:#fff">📲 WhatsApp Payment Reminder</button><div class="bookingExpenses" style="margin-top:10px;padding:8px;border:1px solid #e6cbd8;border-radius:10px;background:#fff7f8"><button type="button" class="expenseFoldToggle" aria-expanded="false">🧾 Order Expenses (<span class="expenseCount">0</span>) · ₹<span class="expenseFoldTotal">0</span>　＋</button><div class="expenseDetails" hidden><div class="expenseItems"></div><p><b>Total Expenses: ₹<span class="expenseTotal">0</span></b></p><p><b>Customer Paid: ₹<span class="customerPaid">0</span></b></p><p><b>Net After Expenses: ₹<span class="orderProfit">0</span></b></p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><select class="orderExpenseCategory" style="flex:1;min-width:135px"><option>Decoration</option><option>Travel</option><option>Labour</option><option>Sound</option><option>Catering</option><option>Photography</option><option>Material</option><option>Other</option></select><input class="orderExpenseAmount" type="number" min="1" step="0.01" placeholder="Amount ₹" style="flex:1;min-width:110px"></div><input class="orderExpenseDate" type="date" style="width:100%;margin-top:8px"><input class="orderExpenseNote" type="text" placeholder="Expense note (optional)" style="width:100%;margin-top:8px"><button type="button" class="addOrderExpense">➕ Add Expense</button><button type="button" class="orderExpensePdf">📄 Expense / Profit PDF</button></div></div><button type="button" class="cancelBooking btn-secondary">❌ Cancel Booking</button><button type="button" class="deleteBooking btn-danger">🗑️ Delete Booking</button>`;
         const select=card.querySelector(".status");select.value=status;
         const renderOrderExpenses=()=>{
           const expenses=Array.isArray(item.data["Expenses"])?item.data["Expenses"]:[];
@@ -807,6 +859,32 @@ async function loadBookings(setupLiveListener=true){
         };
         renderOrderExpenses();
         card.querySelector(".updateStatus").onclick=async()=>{try{await item.ref.update({"Booking Status":select.value,"Status Updated At":firebase.firestore.FieldValue.serverTimestamp()});alert("Booking status updated! Customer app मध्ये नवीन status दिसेल.");loadBookings();}catch(e){alert(e.message);}};
+        card.querySelector(".sendQuotation").onclick=async()=>{
+          const fresh=await item.ref.get(),data=fresh.data()||{};
+          const totalText=prompt("Event quotation total amount (₹):",String(data["Total Amount"]||""));
+          if(totalText===null)return;
+          const total=Number(totalText);
+          if(!Number.isFinite(total)||total<0){alert("कृपया योग्य Total Amount टाका.");return;}
+          const advanceText=prompt("Advance amount (₹):",String(data["Advance Amount"]||0));
+          if(advanceText===null)return;
+          const advance=Number(advanceText);
+          if(!Number.isFinite(advance)||advance<0||advance>total){alert("Advance हा Total पेक्षा जास्त नसावा.");return;}
+          const note=prompt("Quotation details / included services:",data["Quotation Note"]||"");
+          if(note===null)return;
+          try{
+            await item.ref.update({
+              "Total Amount":total,
+              "Advance Amount":advance,
+              "Remaining Amount":Math.max(0,total-advance),
+              "Quotation Note":note,
+              "Quotation Status":"Sent",
+              "Quotation Updated At":firebase.firestore.FieldValue.serverTimestamp()
+            });
+            alert("Digital quotation Customer App मध्ये पाठवले आहे.");
+            loadBookings();
+          }catch(error){alert("Quotation save झाले नाही: "+error.message);}
+        };
+
         card.querySelector(".editAmount").onclick=async()=>{const input=prompt("Enter Total Amount",total);if(input===null)return;const amount=Number(input);if(!Number.isFinite(amount)||amount<advance){alert("Total must be a valid amount and cannot be less than paid amount.");return;}try{await item.ref.update({"Total Amount":amount,"Remaining Amount":amount-advance});alert("Total amount updated!");loadBookings();}catch(e){alert(e.message);}};
         card.querySelector(".editAdvance").onclick=async()=>{const input=prompt("Enter Paid/Advance Amount",advance);if(input===null)return;const amount=Number(input);if(!Number.isFinite(amount)||amount<0||amount>total){alert("Invalid paid amount.");return;}try{await item.ref.update({"Advance Amount":amount,"Remaining Amount":total-amount});alert("Paid amount updated!");loadBookings();}catch(e){alert(e.message);}};
         card.querySelector(".editDetails").onclick=async()=>{const newName=prompt("Enter Customer Name",name);if(newName===null)return;const newPhone=prompt("Enter Mobile Number",phone);if(newPhone===null)return;const newEvent=prompt("Enter Event Type",event);if(newEvent===null)return;const newLocation=prompt("Enter Event Location",location);if(newLocation===null)return;try{await item.ref.update({"Customer name":newName,"Customer phone":newPhone,"Event type":newEvent,"Event Address":newLocation});alert("Booking details updated successfully!");loadBookings();}catch(e){alert(e.message);}};
