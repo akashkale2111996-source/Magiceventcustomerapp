@@ -818,11 +818,23 @@
       authCard.classList.toggle("hidden", !!user);
       profileCard.classList.toggle("hidden", !user);
       if (user) {
-        document.getElementById("accountWelcome").textContent = "Welcome to Magic Events!";
-        document.getElementById("accountProfilePhone").textContent = "Your account is active.";
+        const welcome = document.getElementById("accountWelcome");
+        const profileInfo = document.getElementById("accountProfilePhone");
+        welcome.textContent = "Welcome to Magic Events!";
+        profileInfo.textContent = "Loading profile...";
         if (customerDB) customerDB.collection("Customers").doc(user.uid).get().then(doc => {
-          if (doc.exists) document.getElementById("accountProfilePhone").textContent = "Mobile: " + (doc.data().phone || "");
-        }).catch(err => console.warn("Customer profile read error", err));
+          if (doc.exists) {
+            const profile = doc.data();
+            welcome.textContent = "Welcome, " + (profile.name || "Customer") + "!";
+            profileInfo.textContent = "👤 Name: " + (profile.name || "Not available") + "\\n📱 Mobile: " + (profile.phone || "Not available");
+            profileInfo.style.whiteSpace = "pre-line";
+          } else {
+            profileInfo.textContent = "Profile details not found. Please contact support.";
+          }
+        }).catch(err => {
+          profileInfo.textContent = "Could not load profile: " + err.message;
+          console.warn("Customer profile read error", err);
+        });
       } else {
         document.getElementById("myAccountResults").innerHTML = "";
       }
@@ -867,15 +879,37 @@
       target.textContent = "Loading your bookings...";
       try {
         const snap = await customerDB.collection("Bookings").where("Customer UID", "==", user.uid).get();
-        if (snap.empty) { target.textContent = "No bookings linked to this account yet. Bookings created before account login are not automatically linked."; return; }
+        if (snap.empty) {
+          target.textContent = "No bookings linked to this account yet. New bookings submitted while logged in will appear here.";
+          return;
+        }
         target.innerHTML = "";
-        snap.forEach(doc => {
-          const d = doc.data(); const card = document.createElement("div"); card.className = "card"; card.style.marginTop = "8px";
-          const heading = document.createElement("strong"); heading.textContent = d["Event type"] || "Event Booking";
-          const info = document.createElement("p"); info.style.whiteSpace = "pre-line"; info.textContent = "📅 " + (d["Event Date"] || "") + "\n📍 " + (d["Event Address"] || "") + "\nStatus: " + (d["Booking Status"] || "Pending") + "\nBooking ID: " + doc.id;
-          card.append(heading, info); target.appendChild(card);
+        const records = [];
+        snap.forEach(doc => records.push({ id: doc.id, data: doc.data() }));
+        records.sort((a, b) => {
+          const av = a.data.createdAt && a.data.createdAt.toMillis ? a.data.createdAt.toMillis() : 0;
+          const bv = b.data.createdAt && b.data.createdAt.toMillis ? b.data.createdAt.toMillis() : 0;
+          return bv - av;
         });
-      } catch (error) { target.textContent = "Could not load bookings: " + error.message; }
+        records.forEach(record => {
+          const d = record.data;
+          const card = document.createElement("div");
+          card.className = "card";
+          card.style.marginTop = "10px";
+          const heading = document.createElement("strong");
+          heading.textContent = d["Event type"] || "Event Booking";
+          const info = document.createElement("p");
+          info.style.whiteSpace = "pre-line";
+          info.textContent = "📅 Date: " + (d["Event Date"] || "Not provided") +
+            "\\n📍 Location: " + (d["Event Address"] || "Not provided") +
+            "\\nStatus: " + (d["Booking Status"] || "Pending") +
+            "\\nBooking ID: " + record.id;
+          card.append(heading, info);
+          target.appendChild(card);
+        });
+      } catch (error) {
+        target.textContent = "Could not load bookings: " + error.message;
+      }
     }
 
     async function loadMyPayments() {
@@ -1737,4 +1771,4 @@
     go("home");
   </script>
 </body>
-            </html>
+  </html>
