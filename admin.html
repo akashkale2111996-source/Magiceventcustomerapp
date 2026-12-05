@@ -187,10 +187,17 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       <div id="bookingCalendarGrid" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px"></div>
       <div id="bookingCalendarDetails"></div>
     </div>
-    <div class="card" id="upcomingEventsCard">
+    <div id="upcomingBellWrap" style="position:relative;margin:12px 0 18px;display:flex;justify-content:flex-end">
+      <button type="button" onclick="toggleUpcomingNotifications()" aria-label="Upcoming event notifications"
+        style="position:relative;border:0;border-radius:50%;width:54px;height:54px;background:#7d365a;color:white;font-size:27px;box-shadow:0 3px 10px #0002">
+        🔔
+        <span id="upcomingBellCount" style="position:absolute;top:-4px;right:-4px;min-width:21px;height:21px;padding:0 5px;border-radius:20px;background:#d93025;color:white;font-size:12px;font-weight:bold;display:flex;align-items:center;justify-content:center;border:2px solid white">0</span>
+      </button>
+    </div>
+    <div id="upcomingNotificationsPanel" class="card" style="display:none">
       <h2>🔔 Upcoming Events</h2>
       <p style="font-size:13px;color:#8c747f">पुढील 7 दिवसांत होणारे Active कार्यक्रम</p>
-      <div id="upcomingEventsList"><small>Bookings लोड होत आहेत...</small></div>
+      <div id="upcomingEventsList"></div>
     </div>
     <div class="card" id="monthlyReportCard">
       <h2>📊 Monthly Business Report</h2>
@@ -341,6 +348,12 @@ async function importDeletedBookingBackups(){
   }catch(e){alert("Device storage is full. Remove some old backups or import fewer files.");}
 }
 
+function toggleUpcomingNotifications(){
+  const panel=document.getElementById("upcomingNotificationsPanel");
+  if(!panel)return;
+  panel.style.display=panel.style.display==="none"?"block":"none";
+}
+
 function renderUpcomingEvents(){
   const target=document.getElementById("upcomingEventsList");
   if(!target)return;
@@ -355,6 +368,8 @@ function renderUpcomingEvents(){
     return {b,status,date};
   }).filter(x=>x.date && x.status!=="Cancelled" && x.date>=today && x.date<end)
     .sort((a,b)=>a.date-b.date);
+  const countBadge=document.getElementById("upcomingBellCount");
+  if(countBadge)countBadge.textContent=String(upcoming.length);
   if(!upcoming.length){
     target.innerHTML="<div style='padding:12px;background:#f7f7f7;border-radius:10px'>पुढील 7 दिवसांत कोणताही Active कार्यक्रम नाही.</div>";
     return;
