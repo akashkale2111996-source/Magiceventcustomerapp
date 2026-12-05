@@ -898,13 +898,43 @@
           card.style.marginTop = "10px";
           const heading = document.createElement("strong");
           heading.textContent = d["Event type"] || "Event Booking";
+          const status = d["Booking Status"] || "Pending";
+          const statusSteps = ["Pending", "Confirmed", "Decoration Started", "Event Completed"];
+          const statusWrap = document.createElement("div");
+          statusWrap.style.cssText = "margin:12px 0;padding:12px;background:#fff7f8;border:1px solid #ead5df;border-radius:12px;";
+          const statusTitle = document.createElement("div");
+          statusTitle.textContent = "Booking Status: " + status;
+          statusTitle.style.cssText = "font-weight:bold;color:#7d365a;margin-bottom:10px;";
+          statusWrap.appendChild(statusTitle);
+          if (status === "Cancelled") {
+            const cancelled = document.createElement("div");
+            cancelled.textContent = "❌ This booking has been cancelled.";
+            cancelled.style.color = "#a83232";
+            statusWrap.appendChild(cancelled);
+          } else {
+            const progress = document.createElement("div");
+            progress.style.cssText = "display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;";
+            const currentIndex = status === "Completed" ? 3 : statusSteps.indexOf(status);
+            statusSteps.forEach((step, index) => {
+              const item = document.createElement("div");
+              item.style.cssText = "text-align:center;font-size:11px;overflow-wrap:anywhere;";
+              const dot = document.createElement("div");
+              dot.textContent = index <= currentIndex ? "●" : "○";
+              dot.style.cssText = "font-size:20px;color:" + (index <= currentIndex ? "#287c45" : "#b9aab1") + ";";
+              const label = document.createElement("div");
+              label.textContent = step;
+              label.style.color = index <= currentIndex ? "#287c45" : "#75656d";
+              item.append(dot, label);
+              progress.appendChild(item);
+            });
+            statusWrap.appendChild(progress);
+          }
           const info = document.createElement("p");
           info.style.whiteSpace = "pre-line";
           info.textContent = "📅 Date: " + (d["Event Date"] || "Not provided") +
             "\n📍 Location: " + (d["Event Address"] || "Not provided") +
-            "\nStatus: " + (d["Booking Status"] || "Pending") +
             "\nBooking ID: " + record.id;
-          card.append(heading, info);
+          card.append(heading, statusWrap, info);
           target.appendChild(card);
         });
       } catch (error) {
@@ -1771,4 +1801,4 @@
     go("home");
   </script>
 </body>
-  </html>
+          </html>
