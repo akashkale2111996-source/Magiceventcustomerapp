@@ -351,7 +351,39 @@ async function importDeletedBookingBackups(){
 function toggleUpcomingNotifications(){
   const panel=document.getElementById("upcomingNotificationsPanel");
   if(!panel)return;
-  panel.style.display=panel.style.display==="none"?"block":"none";
+
+  const isOpen = panel.dataset.popupOpen === "true";
+  let backdrop = document.getElementById("upcomingNotificationsBackdrop");
+
+  if(isOpen){
+    panel.style.display = "none";
+    panel.dataset.popupOpen = "false";
+    if(backdrop) backdrop.style.display = "none";
+    return;
+  }
+
+  if(!backdrop){
+    backdrop = document.createElement("div");
+    backdrop.id = "upcomingNotificationsBackdrop";
+    backdrop.style.cssText = "position:fixed;inset:0;background:rgba(25,12,20,.28);z-index:99998;";
+    backdrop.addEventListener("click", toggleUpcomingNotifications);
+    document.body.appendChild(backdrop);
+  }
+
+  panel.style.cssText += ";display:block;position:fixed;top:70px;right:12px;left:auto;width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 90px);overflow-y:auto;z-index:99999;margin:0;padding:16px;background:#fff;border:1px solid #e6cbd8;border-radius:16px;box-shadow:0 12px 35px rgba(0,0,0,.28);";
+  panel.dataset.popupOpen = "true";
+  backdrop.style.display = "block";
+
+  let closeButton = document.getElementById("closeUpcomingNotifications");
+  if(!closeButton){
+    closeButton = document.createElement("button");
+    closeButton.id = "closeUpcomingNotifications";
+    closeButton.type = "button";
+    closeButton.textContent = "✕ Close";
+    closeButton.style.cssText = "float:right;border:0;border-radius:8px;padding:8px 12px;background:#7d365a;color:white;font-weight:bold;";
+    closeButton.addEventListener("click", toggleUpcomingNotifications);
+    panel.insertBefore(closeButton, panel.firstChild);
+  }
 }
 
 function renderUpcomingEvents(){
