@@ -7,7 +7,7 @@
 <style>
 :root{--wine:#7d365a;--rose:#b45d82;--cream:#fff7f8;--ink:#39252f;--gold:#d6a64b}
 *{box-sizing:border-box}body{font-family:Arial,sans-serif;background:var(--cream);color:var(--ink);margin:0}
-header{background:var(--wine);color:#fff;padding:20px;text-align:center}header h2{margin:0 0 8px}header p{margin:0}
+header{background:var(--wine);color:#fff;padding:22px 12px 20px;text-align:center;position:relative;min-height:112px;box-sizing:border-box}header h2{margin:0 42px 8px;font-size:clamp(18px,5.2vw,27px);line-height:1.25;white-space:normal;overflow-wrap:break-word}header p{margin:0;font-size:clamp(15px,4.2vw,20px)}
 .container{padding:14px;max-width:900px;margin:auto}.card{background:white;border-radius:14px;padding:15px;margin:12px 0;box-shadow:0 2px 10px #ddd;overflow-wrap:anywhere}
 input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;border-radius:8px;font-size:16px}input,select{border:1px solid #ddd;background:#fff;color:var(--ink)}button{background:var(--wine);color:white;border:0;font-weight:bold;cursor:pointer}button:active{opacity:.85}.small{font-size:13px;color:#777}#dashboard{display:none}
 .btn-secondary{background:#555}.btn-danger{background:#a83232}.btn-success{background:#287c45}.pending-card{background:#fff3cd;border:1px solid #ead68a}
@@ -187,9 +187,9 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       <div id="bookingCalendarGrid" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px"></div>
       <div id="bookingCalendarDetails"></div>
     </div>
-    <div id="upcomingBellWrap" style="position:fixed;top:12px;right:12px;margin:0;display:flex;justify-content:flex-end;z-index:99999">
+    <div id="upcomingBellWrap" style="position:absolute;top:12px;right:12px;margin:0;display:flex;justify-content:flex-end;z-index:10">
       <button type="button" onclick="toggleUpcomingNotifications()" aria-label="Upcoming event notifications"
-        style="position:relative;border:0;border-radius:50%;width:48px;height:48px;background:#7d365a;color:white;font-size:24px;box-shadow:0 3px 10px #0003;display:flex;align-items:center;justify-content:center">
+        style="position:relative;border:0;border-radius:50%;width:42px;height:42px;background:#7d365a;color:white;font-size:22px;box-shadow:0 3px 10px #0003;display:flex;align-items:center;justify-content:center">
         🔔
         <span id="upcomingBellCount" style="position:absolute;top:-4px;right:-4px;min-width:21px;height:21px;padding:0 5px;border-radius:20px;background:#d93025;color:white;font-size:12px;font-weight:bold;display:flex;align-items:center;justify-content:center;border:2px solid white">0</span>
       </button>
@@ -978,4 +978,4 @@ async function rejectPayment(paymentId){
 }
 </script>
 </body>
-  </html>
+</html>
