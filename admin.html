@@ -771,7 +771,7 @@ async function loadAdminGalleryItems(){
   if(!box||!db)return;
   box.textContent="Loading gallery...";
   try{
-    const snap=await db.collection("Gallery").orderBy("createdAt","desc").get();
+    const snap=await db.collection("Gallery").where("active","==",true).get();
     if(snap.empty){box.textContent="No gallery photos yet.";return;}
     box.innerHTML="";
     snap.forEach(doc=>{
@@ -1110,4 +1110,4 @@ async function rejectPayment(paymentId){
 }
 </script>
 </body>
-  </html>
+</html>
