@@ -177,7 +177,7 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       </select>
       <label for="galleryItemFiles">📷 Select Photos (multiple photos allowed)</label>
       <input id="galleryItemFiles" type="file" accept="image/*" multiple>
-      <p class="small">फोटो निवडल्यानंतर Upload बटण दाबा. इंटरनेट सुरू ठेवा.</p>
+      <p class="small">फोटो निवडल्यानंतर Upload बटण दाबा. इंटरनेट सुरू ठेवा. प्रत्येक फोटो 10 MB पेक्षा कमी ठेवा.</p>
       <button type="button" id="uploadGalleryBtn" onclick="uploadCustomerGalleryPhotos()">⬆️ Upload Photos to Selected Folder</button>
       <div id="galleryUploadProgress" class="small" aria-live="polite"></div>
       <div id="adminGalleryItems"></div>
@@ -259,7 +259,6 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script>
 document.addEventListener("DOMContentLoaded",()=>{const el=document.getElementById("pendingReportMonth");if(el)el.value=new Date().toISOString().slice(0,7);});
 const firebaseConfig={
@@ -276,7 +275,9 @@ if(typeof firebase==="undefined"){
   throw new Error("Firebase SDK unavailable");
 }
 firebase.initializeApp(firebaseConfig);
-const auth=firebase.auth(),db=firebase.firestore(),storage=firebase.storage();
+const auth=firebase.auth(),db=firebase.firestore();
+const CLOUDINARY_CLOUD_NAME="wyldftgo";
+const CLOUDINARY_UPLOAD_PRESET="magic_events_gallery";
 let bookingCache=[];
 let bookingListener=null;
 
@@ -733,38 +734,65 @@ async function uploadCustomerGalleryPhotos(){
   if(!auth.currentUser){alert("Admin login आवश्यक आहे.");return;}
   if(!files.length){alert("कृपया मोबाईल Gallery मधून फोटो निवडा.");return;}
   if(files.some(file=>!file.type.startsWith("image/"))){alert("फक्त image files निवडा.");return;}
+  const oversized=files.filter(file=>file.size>10*1024*1024);
+  if(oversized.length){
+    alert("प्रत्येक फोटोचा आकार 10 MB पेक्षा कमी असावा. मोठे फोटो कमी करून पुन्हा निवडा.");
+    return;
+  }
+  if(!CLOUDINARY_CLOUD_NAME||!CLOUDINARY_UPLOAD_PRESET){
+    alert("Cloudinary सेटिंग उपलब्ध नाही. Cloud Name आणि Upload Preset तपासा.");
+    return;
+  }
 
   button.disabled=true;
   let uploaded=0,failed=0;
-  progress.textContent="Upload सुरू आहे...";
-  for(const file of files){
-    try{
-      const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
-      const path="customer-gallery/"+category.replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+Date.now()+"_"+Math.random().toString(36).slice(2)+"_"+safeName;
-      const ref=storage.ref().child(path);
-      const snapshot=await ref.put(file,{contentType:file.type});
-      const imageUrl=await snapshot.ref.getDownloadURL();
-      await db.collection("Gallery").add({
-        title:file.name.replace(/\.[^.]+$/,""),
-        category,
-        imageUrl,
-        storagePath:path,
-        active:true,
-        createdAt:firebase.firestore.FieldValue.serverTimestamp()
-      });
-      uploaded++;
-      progress.textContent="Uploaded "+uploaded+" / "+files.length+" photos...";
-    }catch(error){
-      failed++;
-      console.error("Gallery upload failed:",error);
-      progress.textContent="Upload error: "+error.message;
+  const errors=[];
+  progress.textContent="Cloudinary वर फोटो Upload सुरू आहे...";
+  try{
+    for(let i=0;i<files.length;i++){
+      const file=files[i];
+      try{
+        const formData=new FormData();
+        formData.append("file",file);
+        formData.append("upload_preset",CLOUDINARY_UPLOAD_PRESET);
+        const safeCategory=category.replace(/[^a-zA-Z0-9_-]/g,"_");
+        formData.append("folder","MagicEvents/"+safeCategory);
+
+        const response=await fetch(
+          "https://api.cloudinary.com/v1_1/"+CLOUDINARY_CLOUD_NAME+"/image/upload",
+          {method:"POST",body:formData}
+        );
+        const result=await response.json();
+        if(!response.ok||!result.secure_url){
+          throw new Error(result.error?.message||"Cloudinary upload failed (HTTP "+response.status+")");
+        }
+
+        await db.collection("Gallery").add({
+          title:file.name.replace(/\.[^.]+$/,""),
+          category,
+          imageUrl:result.secure_url,
+          cloudinaryPublicId:result.public_id||"",
+          active:true,
+          createdAt:firebase.firestore.FieldValue.serverTimestamp()
+        });
+        uploaded++;
+        progress.textContent="Uploaded "+uploaded+" / "+files.length+" photos...";
+      }catch(error){
+        failed++;
+        errors.push(file.name+": "+(error.message||"Upload failed"));
+        console.error("Gallery upload failed:",file.name,error);
+        progress.textContent="Uploaded "+uploaded+" / "+files.length+" | Failed: "+failed;
+      }
     }
+  }finally{
+    button.disabled=false;
   }
-  button.disabled=false;
+
   input.value="";
   progress.textContent="पूर्ण! Uploaded: "+uploaded+" | Failed: "+failed;
-  alert("Gallery Upload पूर्ण. Uploaded: "+uploaded+" | Failed: "+failed);
-  loadAdminGalleryItems();
+  alert("Gallery Upload पूर्ण. Uploaded: "+uploaded+" | Failed: "+failed+
+    (errors.length?"\n\n"+errors.slice(0,5).join("\n"):""));
+  await loadAdminGalleryItems();
 }
 async function loadAdminGalleryItems(){
   const box=document.getElementById("adminGalleryItems");
@@ -786,10 +814,12 @@ async function loadAdminGalleryItems(){
       const del=document.createElement("button");
       del.type="button";del.className="btn-danger";del.textContent="Delete";
       del.onclick=async()=>{
-        if(!confirm("हा फोटो Customer Gallery मधून delete करायचा?"))return;
+        if(!confirm("हा फोटो Customer Gallery मधून हटवायचा? Cloudinary मधील मूळ फाइल तिथे राहील."))return;
         try{
           await db.collection("Gallery").doc(doc.id).delete();
-          if(d.storagePath){try{await storage.ref().child(d.storagePath).delete();}catch(storageError){console.warn("Storage file delete:",storageError);}}
+          // This removes the photo from the customer-facing Firestore gallery.
+          // Cloudinary assets are not deleted from the browser because that requires
+          // a server-side signed request and must never expose the API Secret here.
           loadAdminGalleryItems();
         }catch(e){alert(e.message);}
       };
