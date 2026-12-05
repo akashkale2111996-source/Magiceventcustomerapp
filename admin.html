@@ -187,9 +187,9 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       <div id="bookingCalendarGrid" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px"></div>
       <div id="bookingCalendarDetails"></div>
     </div>
-    <div id="upcomingBellWrap" style="position:relative;margin:12px 0 18px;display:flex;justify-content:flex-end">
+    <div id="upcomingBellWrap" style="position:fixed;top:12px;right:12px;margin:0;display:flex;justify-content:flex-end;z-index:99999">
       <button type="button" onclick="toggleUpcomingNotifications()" aria-label="Upcoming event notifications"
-        style="position:relative;border:0;border-radius:50%;width:54px;height:54px;background:#7d365a;color:white;font-size:27px;box-shadow:0 3px 10px #0002">
+        style="position:relative;border:0;border-radius:50%;width:48px;height:48px;background:#7d365a;color:white;font-size:24px;box-shadow:0 3px 10px #0003;display:flex;align-items:center;justify-content:center">
         🔔
         <span id="upcomingBellCount" style="position:absolute;top:-4px;right:-4px;min-width:21px;height:21px;padding:0 5px;border-radius:20px;background:#d93025;color:white;font-size:12px;font-weight:bold;display:flex;align-items:center;justify-content:center;border:2px solid white">0</span>
       </button>
