@@ -396,7 +396,7 @@
       ✨ Magic Events & Decorators
       <small>Make every moment magical</small>
     </div>
-    <button class="secondary" onclick="toggleLang()">मराठी</button>
+    <div style="display:flex;gap:6px"><button class="secondary" onclick="go('account')">👤 Account</button><button class="secondary" onclick="toggleLang()">मराठी</button></div>
   </header>
 
   <main>
@@ -422,6 +422,34 @@
         <h2>Gallery 🖼️</h2>
         <p>Choose an album to see photos. Select any photo to preview or book.</p>
         <div class="gallery" id="galleryCards"></div>
+      </div>
+    </section>
+
+    <section id="account">
+      <div class="wrap">
+        <h2>👤 Customer Account</h2>
+        <div class="card" id="accountAuthCard">
+          <p>Create an account with your 10-digit mobile number and password. No OTP is required.</p>
+          <div class="row">
+            <button type="button" id="showRegisterBtn" onclick="showAccountMode('register')">Create Account</button>
+            <button type="button" class="secondary" id="showLoginBtn" onclick="showAccountMode('login')">Login</button>
+          </div>
+          <form id="customerAccountForm">
+            <label id="accountNameLabel">Customer Name<input id="accountName" autocomplete="name" placeholder="Full name"></label>
+            <label>Mobile Number<input id="accountPhone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" placeholder="10-digit mobile number" required></label>
+            <label>Password<input id="accountPassword" type="password" minlength="6" autocomplete="current-password" placeholder="At least 6 characters" required></label>
+            <button type="submit" id="accountSubmitBtn">Create Account</button>
+          </form>
+          <p id="accountMessage" class="status" aria-live="polite">Choose Create Account or Login.</p>
+        </div>
+        <div class="card hidden" id="accountProfileCard" style="margin-top:12px">
+          <h3 id="accountWelcome">Welcome!</h3>
+          <p id="accountProfilePhone"></p>
+          <button type="button" onclick="loadMyBookings()">📋 My Bookings</button>
+          <button type="button" class="secondary" onclick="loadMyPayments()">💰 My Payments</button>
+          <button type="button" class="secondary" onclick="customerLogout()">Logout</button>
+          <div id="myAccountResults" style="margin-top:12px"></div>
+        </div>
       </div>
     </section>
 
@@ -654,6 +682,7 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 
   <script>
     window.addEventListener("load", () => {
@@ -676,6 +705,8 @@
     // If the Firebase script or internet connection is unavailable,
     // the Gallery and Services should still load normally.
     let customerDB = null;
+    let customerAuth = null;
+    let accountMode = "register";
 
     if (window.firebase && typeof firebase.firestore === "function") {
       try {
@@ -683,6 +714,10 @@
           firebase.initializeApp(customerFirebaseConfig);
         }
         customerDB = firebase.firestore();
+        if (typeof firebase.auth === "function") {
+          customerAuth = firebase.auth();
+          customerAuth.onAuthStateChanged(updateCustomerAccountUI);
+        }
       } catch (error) {
         console.error("Firebase initialization error:", error);
       }
@@ -694,6 +729,102 @@
     const UPI_ID = "9762627656-3@ybl";
     const UPI_NAME = "Magic Events & Decorators";
     const SITE_BASE = "https://akashkale2111996-source.github.io/Magiceventcustomerapp/";
+
+    // Phone + password sign-in uses Firebase Email/Password internally.
+    // The synthetic email is never shown to the customer and no OTP is sent.
+    function phoneLoginEmail(phone) { return phone + "@magicevents.in"; }
+
+    function showAccountMode(mode) {
+      accountMode = mode;
+      const registering = mode === "register";
+      document.getElementById("accountNameLabel").classList.toggle("hidden", !registering);
+      document.getElementById("accountName").required = registering;
+      document.getElementById("accountPassword").autocomplete = registering ? "new-password" : "current-password";
+      document.getElementById("accountSubmitBtn").textContent = registering ? "Create Account" : "Login";
+      document.getElementById("showRegisterBtn").classList.toggle("secondary", !registering);
+      document.getElementById("showLoginBtn").classList.toggle("secondary", registering);
+      document.getElementById("accountMessage").textContent = registering ? "Enter your name, mobile number and password." : "Enter your registered mobile number and password.";
+    }
+
+    function updateCustomerAccountUI(user) {
+      const authCard = document.getElementById("accountAuthCard");
+      const profileCard = document.getElementById("accountProfileCard");
+      if (!authCard || !profileCard) return;
+      authCard.classList.toggle("hidden", !!user);
+      profileCard.classList.toggle("hidden", !user);
+      if (user) {
+        document.getElementById("accountWelcome").textContent = "Welcome to Magic Events!";
+        document.getElementById("accountProfilePhone").textContent = "Your account is active.";
+        if (customerDB) customerDB.collection("Customers").doc(user.uid).get().then(doc => {
+          if (doc.exists) document.getElementById("accountProfilePhone").textContent = "Mobile: " + (doc.data().phone || "");
+        }).catch(err => console.warn("Customer profile read error", err));
+      } else {
+        document.getElementById("myAccountResults").innerHTML = "";
+      }
+    }
+
+    document.getElementById("customerAccountForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const phone = document.getElementById("accountPhone").value.trim();
+      const password = document.getElementById("accountPassword").value;
+      const name = document.getElementById("accountName").value.trim();
+      const message = document.getElementById("accountMessage");
+      const submit = document.getElementById("accountSubmitBtn");
+      if (!/^\d{10}$/.test(phone)) { message.textContent = "Please enter a valid 10-digit mobile number."; return; }
+      if (password.length < 6) { message.textContent = "Password must contain at least 6 characters."; return; }
+      if (!customerAuth || !customerDB) { message.textContent = "Account service unavailable. Please check internet and Firebase setup."; return; }
+      submit.disabled = true; submit.textContent = "Please wait...";
+      try {
+        const email = phoneLoginEmail(phone);
+        if (accountMode === "register") {
+          if (!name) throw new Error("Please enter your name.");
+          const credential = await customerAuth.createUserWithEmailAndPassword(email, password);
+          await customerDB.collection("Customers").doc(credential.user.uid).set({ name, phone, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+          message.textContent = "Account created successfully! You are logged in.";
+        } else {
+          const credential = await customerAuth.signInWithEmailAndPassword(email, password);
+          const profile = await customerDB.collection("Customers").doc(credential.user.uid).get();
+          message.textContent = "Login successful!";
+          updateCustomerAccountUI(credential.user);
+        }
+      } catch (error) {
+        const friendly = {"auth/email-already-in-use":"This mobile number is already registered. Please Login.","auth/invalid-credential":"Incorrect mobile number or password.","auth/weak-password":"Password must contain at least 6 characters.","auth/network-request-failed":"Network error. Please try again."};
+        message.textContent = friendly[error.code] || error.message || "Account action failed.";
+      } finally { submit.disabled = false; submit.textContent = accountMode === "register" ? "Create Account" : "Login"; }
+    });
+
+    async function customerLogout() { if (customerAuth) await customerAuth.signOut(); document.getElementById("myAccountResults").innerHTML = ""; }
+
+    async function loadMyBookings() {
+      const target = document.getElementById("myAccountResults");
+      const user = customerAuth && customerAuth.currentUser;
+      if (!user || !customerDB) { target.textContent = "Please login first."; return; }
+      target.textContent = "Loading your bookings...";
+      try {
+        const snap = await customerDB.collection("Bookings").where("Customer UID", "==", user.uid).get();
+        if (snap.empty) { target.textContent = "No bookings linked to this account yet. Bookings created before account login are not automatically linked."; return; }
+        target.innerHTML = "";
+        snap.forEach(doc => {
+          const d = doc.data(); const card = document.createElement("div"); card.className = "card"; card.style.marginTop = "8px";
+          const heading = document.createElement("strong"); heading.textContent = d["Event type"] || "Event Booking";
+          const info = document.createElement("p"); info.style.whiteSpace = "pre-line"; info.textContent = "📅 " + (d["Event Date"] || "") + "\n📍 " + (d["Event Address"] || "") + "\nStatus: " + (d["Booking Status"] || "Pending") + "\nBooking ID: " + doc.id;
+          card.append(heading, info); target.appendChild(card);
+        });
+      } catch (error) { target.textContent = "Could not load bookings: " + error.message; }
+    }
+
+    async function loadMyPayments() {
+      const target = document.getElementById("myAccountResults");
+      const user = customerAuth && customerAuth.currentUser;
+      if (!user || !customerDB) { target.textContent = "Please login first."; return; }
+      target.textContent = "Loading your payments...";
+      try {
+        const snap = await customerDB.collection("PendingPayments").where("customerUid", "==", user.uid).get();
+        if (snap.empty) { target.textContent = "No payment submissions found for this account."; return; }
+        target.innerHTML = "";
+        snap.forEach(doc => { const d = doc.data(); const item = document.createElement("div"); item.className = "status"; item.style.marginTop = "8px"; item.textContent = "₹" + d.amount + " • " + d.method + " • " + d.status + " • UTR: " + d.utr; target.appendChild(item); });
+      } catch (error) { target.textContent = "Could not load payments: " + error.message; }
+    }
 
     const services = [
       ["💍 Wedding Planner", "wedding"],
@@ -1389,6 +1520,7 @@
           "Gallery Photo Name": photoName,
           "Gallery Photo URL": photoUrl,
           "Gallery Video URL": videoUrl,
+          "Customer UID": customerAuth && customerAuth.currentUser ? customerAuth.currentUser.uid : "",
           "Created At": firebase.firestore.FieldValue.serverTimestamp()
         });
         firestoreBookingId = bookingDoc.id;
@@ -1505,6 +1637,7 @@
           note,
           customerName,
           customerPhone,
+          customerUid: customerAuth && customerAuth.currentUser ? customerAuth.currentUser.uid : "",
           bookingId,
           status: "Pending",
           createdAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -1537,4 +1670,4 @@
     go("home");
   </script>
 </body>
-              </html>
+  </html>
