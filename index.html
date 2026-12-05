@@ -249,6 +249,23 @@
       background: var(--soft);
     }
 
+    #account {
+      position: relative;
+      z-index: 2;
+      min-height: 55vh;
+      padding-top: 28px;
+      padding-bottom: 90px;
+      background: rgba(255, 247, 248, .96);
+    }
+
+    #account h2 {
+      margin-top: 0;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: #fff;
+      color: var(--wine);
+    }
+
     footer {
       padding: 20px;
       color: #705a67;
@@ -721,6 +738,7 @@
     <button onclick="go('booking')" id="nav-booking">📝 Book</button>
     <button onclick="go('payment')" id="nav-payment">💰 Pay</button>
     <button onclick="go('contact')" id="nav-contact">📞 Contact</button>
+    <button onclick="go('account')" id="nav-account">👤 Account</button>
   </nav>
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -1719,4 +1737,4 @@
     go("home");
   </script>
 </body>
-      </html>
+            </html>
