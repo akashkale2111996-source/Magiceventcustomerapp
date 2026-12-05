@@ -187,6 +187,11 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       <div id="bookingCalendarGrid" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px"></div>
       <div id="bookingCalendarDetails"></div>
     </div>
+    <div class="card" id="upcomingEventsCard">
+      <h2>🔔 Upcoming Events</h2>
+      <p style="font-size:13px;color:#8c747f">पुढील 7 दिवसांत होणारे Active कार्यक्रम</p>
+      <div id="upcomingEventsList"><small>Bookings लोड होत आहेत...</small></div>
+    </div>
     <div class="card" id="monthlyReportCard">
       <h2>📊 Monthly Business Report</h2>
       <label for="reportMonth">Select Month</label>
@@ -334,6 +339,43 @@ async function importDeletedBookingBackups(){
     alert(`${added} backup(s) imported. ${skipped} skipped (duplicate or invalid).`);
     input.value="";
   }catch(e){alert("Device storage is full. Remove some old backups or import fewer files.");}
+}
+
+function renderUpcomingEvents(){
+  const target=document.getElementById("upcomingEventsList");
+  if(!target)return;
+  const today=new Date();
+  today.setHours(0,0,0,0);
+  const end=new Date(today);
+  end.setDate(end.getDate()+7);
+  const upcoming=(bookingCache||[]).map(item=>{
+    const b=item.data||{};
+    const status=b["Booking Status"]||b.Status||"Pending";
+    const date=parseBookingDate(b["Event Date"]||b["Event date"]||b.date);
+    return {b,status,date};
+  }).filter(x=>x.date && x.status!=="Cancelled" && x.date>=today && x.date<end)
+    .sort((a,b)=>a.date-b.date);
+  if(!upcoming.length){
+    target.innerHTML="<div style='padding:12px;background:#f7f7f7;border-radius:10px'>पुढील 7 दिवसांत कोणताही Active कार्यक्रम नाही.</div>";
+    return;
+  }
+  target.innerHTML=upcoming.map(({b,status,date})=>{
+    const total=Number(b["Total Amount"]||0);
+    const paid=Number(b["Advance Amount"]||0);
+    const remaining=Number(b["Remaining Amount"]??(total-paid));
+    const days=Math.round((date-today)/86400000);
+    const when=days===0?"आज कार्यक्रम":days===1?"उद्या कार्यक्रम":days+" दिवस बाकी";
+    const dateText=date.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});
+    return `<div style="padding:12px;margin:9px 0;border:1px solid #e6cbd8;border-radius:10px;background:#fff7f8">
+      <b>👤 ${esc(bookingName(b))}</b>
+      <p style="margin:5px 0">📱 ${esc(bookingPhone(b)||"मोबाईल उपलब्ध नाही")}</p>
+      <p style="margin:5px 0">🎉 ${esc(bookingEvent(b)||"Event उपलब्ध नाही")}</p>
+      <p style="margin:5px 0">📅 ${dateText} · <b style="color:#7d365a">${when}</b></p>
+      <p style="margin:5px 0">💰 Total: ₹${money(total)} · Paid: ₹${money(paid)}</p>
+      <p style="margin:5px 0">🧾 Remaining: <b>₹${money(remaining)}</b></p>
+      <small>Status: ${esc(status)}</small>
+    </div>`;
+  }).join("");
 }
 
 function parseBookingDate(value){
@@ -664,6 +706,7 @@ async function loadBookings(setupLiveListener=true){
   try{
     const snapshot=await db.collection("Bookings").get();
     bookingCache=snapshot.docs.map(doc=>({id:doc.id,ref:doc.ref,data:doc.data()}));
+    renderUpcomingEvents();
     if(setupLiveListener && !bookingListener){
       bookingListener=db.collection("Bookings").onSnapshot(()=>{
         loadBookings(false);
