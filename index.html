@@ -421,7 +421,7 @@
     }
 
     body.customer-authenticated #account {
-      display: none;
+      display: block;
     }
 
   </style>
@@ -466,33 +466,7 @@
       </div>
     </section>
 
-    <section id="account">
-      <div class="wrap">
-        <h2>👤 Customer Account</h2>
-        <div class="card" id="accountAuthCard">
-          <p>Create an account with your 10-digit mobile number and password. No OTP is required.</p>
-          <div class="row">
-            <button type="button" id="showRegisterBtn" onclick="showAccountMode('register')">Create Account</button>
-            <button type="button" class="secondary" id="showLoginBtn" onclick="showAccountMode('login')">Login</button>
-          </div>
-          <form id="customerAccountForm">
-            <label id="accountNameLabel">Customer Name<input id="accountName" autocomplete="name" placeholder="Full name"></label>
-            <label>Mobile Number<input id="accountPhone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" placeholder="10-digit mobile number" required></label>
-            <label>Password<input id="accountPassword" type="password" minlength="6" autocomplete="current-password" placeholder="At least 6 characters" required></label>
-            <button type="submit" id="accountSubmitBtn">Create Account</button>
-          </form>
-          <p id="accountMessage" class="status" aria-live="polite">Choose Create Account or Login.</p>
-        </div>
-        <div class="card hidden" id="accountProfileCard" style="margin-top:12px">
-          <h3 id="accountWelcome">Welcome!</h3>
-          <p id="accountProfilePhone"></p>
-          <button type="button" onclick="loadMyBookings()">📋 My Bookings</button>
-          <button type="button" class="secondary" onclick="loadMyPayments()">💰 My Payments</button>
-          <button type="button" class="secondary" onclick="customerLogout()">Logout</button>
-          <div id="myAccountResults" style="margin-top:12px"></div>
-        </div>
-      </div>
-    </section>
+
 
     <section id="booking">
       <div class="wrap">
@@ -702,6 +676,34 @@
             <p>7040453659</p>
             <p>8669262653</p>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="account">
+      <div class="wrap">
+        <h2>👤 Customer Account</h2>
+        <div class="card" id="accountAuthCard">
+          <p>Create an account with your 10-digit mobile number and password. No OTP is required.</p>
+          <div class="row">
+            <button type="button" id="showRegisterBtn" onclick="showAccountMode('register')">Create Account</button>
+            <button type="button" class="secondary" id="showLoginBtn" onclick="showAccountMode('login')">Login</button>
+          </div>
+          <form id="customerAccountForm">
+            <label id="accountNameLabel">Customer Name<input id="accountName" autocomplete="name" placeholder="Full name"></label>
+            <label>Mobile Number<input id="accountPhone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" placeholder="10-digit mobile number" required></label>
+            <label>Password<input id="accountPassword" type="password" minlength="6" autocomplete="current-password" placeholder="At least 6 characters" required></label>
+            <button type="submit" id="accountSubmitBtn">Create Account</button>
+          </form>
+          <p id="accountMessage" class="status" aria-live="polite">Choose Create Account or Login.</p>
+        </div>
+        <div class="card hidden" id="accountProfileCard" style="margin-top:12px">
+          <h3 id="accountWelcome">Welcome!</h3>
+          <p id="accountProfilePhone"></p>
+          <button type="button" onclick="loadMyBookings()">📋 My Bookings</button>
+          <button type="button" class="secondary" onclick="loadMyPayments()">💰 My Payments</button>
+          <button type="button" class="secondary" onclick="customerLogout()">Logout</button>
+          <div id="myAccountResults" style="margin-top:12px"></div>
         </div>
       </div>
     </section>
@@ -1717,4 +1719,4 @@
     go("home");
   </script>
 </body>
-</html>
+      </html>
