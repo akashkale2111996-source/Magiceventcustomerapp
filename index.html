@@ -935,11 +935,69 @@
             "\n📍 Location: " + (d["Event Address"] || "Not provided") +
             "\nBooking ID: " + record.id;
           card.append(heading, statusWrap, info);
+
+          if (d["Quotation Status"] === "Sent") {
+            const quote = document.createElement("div");
+            quote.style.cssText = "margin-top:10px;padding:12px;border:1px solid #ead5df;border-radius:12px;background:#fff7f8;";
+            const quoteTitle = document.createElement("strong");
+            quoteTitle.textContent = "🧾 Digital Quotation";
+            const quoteInfo = document.createElement("p");
+            quoteInfo.style.whiteSpace = "pre-line";
+            const total = Number(d["Total Amount"] || 0);
+            const advance = Number(d["Advance Amount"] || 0);
+            const remaining = Number(d["Remaining Amount"] ?? (total - advance));
+            quoteInfo.textContent = "Total Amount: ₹" + total.toLocaleString("en-IN") +
+              "\nAdvance: ₹" + advance.toLocaleString("en-IN") +
+              "\nRemaining: ₹" + remaining.toLocaleString("en-IN") +
+              (d["Quotation Note"] ? "\nDetails: " + d["Quotation Note"] : "");
+            quote.append(quoteTitle, quoteInfo);
+            card.appendChild(quote);
+          }
+
+          const payments = Array.isArray(d["Payment History"]) ? d["Payment History"] : [];
+          if (payments.length) {
+            const receiptBox = document.createElement("div");
+            receiptBox.style.cssText = "margin-top:10px;padding:12px;border:1px solid #ead5df;border-radius:12px;background:#fff;";
+            const receiptTitle = document.createElement("strong");
+            receiptTitle.textContent = "🧾 Payment Receipts";
+            receiptBox.appendChild(receiptTitle);
+            payments.forEach((payment, paymentIndex) => {
+              const receiptRow = document.createElement("div");
+              receiptRow.style.cssText = "padding:8px 0;border-top:1px dashed #ead5df;margin-top:8px;";
+              const receiptText = document.createElement("div");
+              receiptText.textContent = "Receipt " + (paymentIndex + 1) + " • ₹" +
+                Number(payment.amount || 0).toLocaleString("en-IN") + " • " +
+                (payment.date || "-") + " • " + (payment.method || "-");
+              const receiptButton = document.createElement("button");
+              receiptButton.type = "button";
+              receiptButton.className = "secondary";
+              receiptButton.textContent = "📄 View / Save Receipt";
+              receiptButton.onclick = () => openCustomerPaymentReceipt(d, payment, paymentIndex);
+              receiptRow.append(receiptText, receiptButton);
+              receiptBox.appendChild(receiptRow);
+            });
+            card.appendChild(receiptBox);
+          }
           target.appendChild(card);
         });
       } catch (error) {
         target.textContent = "Could not load bookings: " + error.message;
       }
+    }
+
+    function openCustomerPaymentReceipt(booking, payment, index) {
+      const receiptNo = "MER-" + String(booking["Customer phone"] || "0000").slice(-4) +
+        "-" + String(index + 1).padStart(3, "0");
+      const safe = value => String(value ?? "").replace(/[&<>"']/g, c =>
+        ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+      const amount = Number(payment.amount || 0);
+      const total = Number(booking["Total Amount"] || 0);
+      const paid = Number(booking["Advance Amount"] || 0);
+      const remaining = Number(booking["Remaining Amount"] ?? (total - paid));
+      const w = window.open("", "_blank");
+      if (!w) { alert("Receipt उघडण्यासाठी Pop-ups allow करा."); return; }
+      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Payment Receipt</title><style>body{font-family:Arial;color:#39252f;padding:20px}.receipt{max-width:600px;margin:auto;border:2px solid #7d365a;border-radius:16px;padding:22px}h1,h2{text-align:center;color:#7d365a}.line{padding:10px 0;border-bottom:1px dashed #c9a8b7;display:flex;justify-content:space-between;gap:12px}.actions{max-width:600px;margin:16px auto}button{width:100%;padding:13px;background:#7d365a;color:white;border:0;border-radius:9px;font-size:16px}@media print{.actions{display:none}}</style></head><body><div class="receipt"><h1>✨ MAGIC EVENTS &amp; DECORATORS</h1><h2>PAYMENT RECEIPT</h2><div class="line"><span>Receipt No.</span><b>${safe(receiptNo)}</b></div><div class="line"><span>Customer</span><b>${safe(booking["Customer name"] || "")}</b></div><div class="line"><span>Mobile</span><b>${safe(booking["Customer phone"] || "")}</b></div><div class="line"><span>Event</span><b>${safe(booking["Event type"] || "")}</b></div><div class="line"><span>Payment Date</span><b>${safe(payment.date || "-")}</b></div><div class="line"><span>Method</span><b>${safe(payment.method || "-")}</b></div><div class="line"><span>Amount Received</span><b>₹${amount.toLocaleString("en-IN")}</b></div><div class="line"><span>Total Paid</span><b>₹${paid.toLocaleString("en-IN")}</b></div><div class="line"><span>Remaining</span><b>₹${remaining.toLocaleString("en-IN")}</b></div><p style="text-align:center;color:#7d365a">Thank you for choosing us!</p></div><div class="actions"><button onclick="window.print()">📄 Print / Save as PDF</button></div></body></html>`);
+      w.document.close();
     }
 
     async function loadMyPayments() {
@@ -1184,6 +1242,27 @@
         card.onclick = () => openAlbum(album);
         serviceCards.appendChild(card);
       });
+    }
+
+    let liveGalleryItems = [];
+    async function loadCustomerGallery() {
+      if (!customerDB) return;
+      try {
+        const snap = await customerDB.collection("Gallery").where("active", "==", true).get();
+        liveGalleryItems = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        liveGalleryItems.forEach(item => {
+          const key = "live_" + item.id;
+          albumData[key] = {
+            title: "✨ " + (item.title || "New Decoration Photo"),
+            cover: item.imageUrl,
+            images: [item.imageUrl],
+            event: item.category || "Other"
+          };
+        });
+        renderGalleryFolders();
+      } catch (error) {
+        console.warn("Customer gallery could not load:", error);
+      }
     }
 
     function renderGalleryFolders() {
@@ -1815,6 +1894,7 @@
 
     renderServices();
     renderGalleryFolders();
+    loadCustomerGallery();
     showSavedBookings();
     go("home");
   </script>
