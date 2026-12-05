@@ -1455,13 +1455,31 @@
       showSavedBookings();
     }
 
-    function showSavedBookings() {
+    async function showSavedBookings() {
       const list = document.getElementById("bookingList");
       const bookings = safeBookings();
 
       if (!bookings.length) {
         list.textContent = "No bookings saved yet.";
         return;
+      }
+
+      // Refresh each saved card's status from the same Firestore booking
+      // document that the Admin App updates.
+      if (customerDB) {
+        await Promise.all(bookings.map(async (booking) => {
+          if (!booking.firestoreBookingId) return;
+          try {
+            const doc = await customerDB.collection("Bookings")
+              .doc(booking.firestoreBookingId).get();
+            if (doc.exists) {
+              booking.status = doc.data()["Booking Status"] || "Pending";
+            }
+          } catch (error) {
+            console.warn("Saved booking status refresh failed:", error);
+          }
+        }));
+        saveBookings(bookings);
       }
 
       list.innerHTML = "";
@@ -1801,4 +1819,4 @@
     go("home");
   </script>
 </body>
-          </html>
+  </html>
