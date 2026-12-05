@@ -826,7 +826,7 @@
           if (doc.exists) {
             const profile = doc.data();
             welcome.textContent = "Welcome, " + (profile.name || "Customer") + "!";
-            profileInfo.textContent = "👤 Name: " + (profile.name || "Not available") + "\\n📱 Mobile: " + (profile.phone || "Not available");
+            profileInfo.textContent = "👤 Name: " + (profile.name || "Not available") + "\n📱 Mobile: " + (profile.phone || "Not available");
             profileInfo.style.whiteSpace = "pre-line";
           } else {
             profileInfo.textContent = "Profile details not found. Please contact support.";
@@ -901,9 +901,9 @@
           const info = document.createElement("p");
           info.style.whiteSpace = "pre-line";
           info.textContent = "📅 Date: " + (d["Event Date"] || "Not provided") +
-            "\\n📍 Location: " + (d["Event Address"] || "Not provided") +
-            "\\nStatus: " + (d["Booking Status"] || "Pending") +
-            "\\nBooking ID: " + record.id;
+            "\n📍 Location: " + (d["Event Address"] || "Not provided") +
+            "\nStatus: " + (d["Booking Status"] || "Pending") +
+            "\nBooking ID: " + record.id;
           card.append(heading, info);
           target.appendChild(card);
         });
@@ -1626,7 +1626,7 @@
         firestoreBookingId = bookingDoc.id;
       } catch (error) {
         console.error("Firestore booking save error:", error);
-        alert("Booking Admin App मध्ये पाठवता आली नाही: " + error.message + "\\nकृपया पुन्हा प्रयत्न करा. WhatsApp enquiry पाठवलेली नाही.");
+        alert("Booking Admin App मध्ये पाठवता आली नाही: " + error.message + "\nकृपया पुन्हा प्रयत्न करा. WhatsApp enquiry पाठवलेली नाही.");
         return;
       }
 
