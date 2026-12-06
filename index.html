@@ -878,14 +878,27 @@
       if (!user || !customerDB) { target.textContent = "Please login first."; return; }
       target.textContent = "Loading your bookings...";
       try {
-        const snap = await customerDB.collection("Bookings").where("Customer UID", "==", user.uid).get();
-        if (snap.empty) {
-          target.textContent = "No bookings linked to this account yet. New bookings submitted while logged in will appear here.";
+        // Load bookings linked by UID and also legacy bookings linked by the
+        // customer's verified account mobile number. This restores older
+        // bookings created before customer login was linked to the booking.
+        const profileSnap = await customerDB.collection("Customers").doc(user.uid).get();
+        const profile = profileSnap.exists ? profileSnap.data() : {};
+        const phone = String((profile && profile.phone) || (user.email ? user.email.split("@")[0] : "")).replace(/\D/g, "");
+        const bookingsRef = customerDB.collection("Bookings");
+        const queryResults = await Promise.all([
+          bookingsRef.where("Customer UID", "==", user.uid).get(),
+          phone.length === 10 ? bookingsRef.where("Customer phone", "==", phone).get() : Promise.resolve(null)
+        ]);
+        const unique = new Map();
+        queryResults.forEach(result => {
+          if (result) result.forEach(doc => unique.set(doc.id, { id: doc.id, data: doc.data() }));
+        });
+        const records = Array.from(unique.values());
+        if (!records.length) {
+          target.textContent = "No bookings found for this mobile number. Please confirm you logged in with the same mobile number used for your booking, or contact Magic Events & Decorators.";
           return;
         }
         target.innerHTML = "";
-        const records = [];
-        snap.forEach(doc => records.push({ id: doc.id, data: doc.data() }));
         records.sort((a, b) => {
           const av = a.data.createdAt && a.data.createdAt.toMillis ? a.data.createdAt.toMillis() : 0;
           const bv = b.data.createdAt && b.data.createdAt.toMillis ? b.data.createdAt.toMillis() : 0;
@@ -1951,4 +1964,4 @@
     go("home");
   </script>
 </body>
-  </html>
+        </html>
