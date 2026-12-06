@@ -954,7 +954,8 @@
             const quote = document.createElement("div");
             quote.style.cssText = "margin-top:10px;padding:12px;border:1px solid #ead5df;border-radius:12px;background:#fff7f8;";
             const quoteTitle = document.createElement("strong");
-            quoteTitle.textContent = "🧾 Digital Quotation";
+            const quoteVersion = Number(d["Quotation Version"] || 1);
+            quoteTitle.textContent = "🧾 Digital Quotation · Version " + quoteVersion;
             const quoteInfo = document.createElement("p");
             quoteInfo.style.whiteSpace = "pre-line";
             const total = Number(d["Total Amount"] || 0);
@@ -2033,4 +2034,4 @@
     go("home");
   </script>
 </body>
-            </html>
+  </html>
