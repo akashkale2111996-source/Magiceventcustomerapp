@@ -889,22 +889,12 @@
       if (!user || !customerDB) { target.textContent = "Please login first."; return; }
       target.textContent = "Loading your bookings...";
       try {
-        // Load bookings linked by UID and also legacy bookings linked by the
-        // customer's verified account mobile number. This restores older
-        // bookings created before customer login was linked to the booking.
-        const profileSnap = await customerDB.collection("Customers").doc(user.uid).get();
-        const profile = profileSnap.exists ? profileSnap.data() : {};
-        const phone = String((profile && profile.phone) || (user.email ? user.email.split("@")[0] : "")).replace(/\D/g, "");
+        // Firestore Rules allow customers to read only bookings whose
+        // Customer UID matches the signed-in user's UID. Query by that field
+        // only; a phone-number query is denied by the security rules.
         const bookingsRef = customerDB.collection("Bookings");
-        const queryResults = await Promise.all([
-          bookingsRef.where("Customer UID", "==", user.uid).get(),
-          phone.length === 10 ? bookingsRef.where("Customer phone", "==", phone).get() : Promise.resolve(null)
-        ]);
-        const unique = new Map();
-        queryResults.forEach(result => {
-          if (result) result.forEach(doc => unique.set(doc.id, { id: doc.id, data: doc.data() }));
-        });
-        const records = Array.from(unique.values());
+        const bookingSnap = await bookingsRef.where("Customer UID", "==", user.uid).get();
+        const records = bookingSnap.docs.map(doc => ({ id: doc.id, data: doc.data() }));
         if (!records.length) {
           target.textContent = "No bookings found for this mobile number. Please confirm you logged in with the same mobile number used for your booking, or contact Magic Events & Decorators.";
           return;
@@ -2043,4 +2033,4 @@
     go("home");
   </script>
 </body>
-  </html>
+            </html>
