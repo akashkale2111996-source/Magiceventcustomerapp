@@ -225,15 +225,7 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       <button onclick="generateYearlyReport()">View Yearly Report</button>
       <div id="yearlyReportResult"></div>
     </div>
-
-
-    <div class="card" id="adminGalleryManager" style="width:100%;box-sizing:border-box;margin-top:24px">
-      <h2>🖼️ Customer Gallery Manager</h2>
-      <p class="small">अपलोड केलेले फोटो त्यांच्या Customer Gallery Folder नुसार येथे दिसतील.</p>
-      <div id="adminGalleryItems"></div>
-    </div>
-
-      <div class="card gallery-upload-area" style="width:100%;box-sizing:border-box;margin-top:22px;padding-top:18px;border-top:2px solid #ead9e2">
+<div class="card gallery-upload-area" style="width:100%;box-sizing:border-box;margin-top:22px;padding-top:18px;border-top:2px solid #ead9e2">
         <h3>⬆️ Upload New Gallery Photos</h3>
         <label for="galleryItemCategory">📁 Select Customer Gallery Folder</label>
         <select id="galleryItemCategory">
@@ -259,6 +251,12 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
         <button type="button" id="uploadGalleryBtn" onclick="uploadCustomerGalleryPhotos()">⬆️ Upload Photos to Selected Folder</button>
         <div id="galleryUploadProgress" class="small" aria-live="polite"></div>
       </div>
+
+<div class="card" id="adminGalleryManager" style="width:100%;box-sizing:border-box;margin-top:24px">
+      <h2>🖼️ Customer Gallery Manager</h2>
+      <p class="small">अपलोड केलेले फोटो त्यांच्या Customer Gallery Folder नुसार येथे दिसतील.</p>
+      <div id="adminGalleryItems"></div>
+    </div>
 
     <button class="btn-secondary" id="bottomLogout" onclick="logout()" style="margin:18px 0 28px">🚪 Logout</button>
   </div>
@@ -403,9 +401,31 @@ async function importDeletedBookingBackups(){
 function toggleUpcomingNotifications(){
   const panel=document.getElementById("upcomingNotificationsPanel");
   if(!panel)return;
-  panel.style.display=panel.style.display==="none"?"block":"none";
+  const isOpen=panel.dataset.open==="true";
+  if(isOpen){
+    panel.style.setProperty("display","none","important");
+    panel.dataset.open="false";
+    return;
+  }
+  renderUpcomingEvents();
+  panel.dataset.open="true";
+  panel.style.setProperty("display","block","important");
+  panel.style.setProperty("position","fixed","important");
+  panel.style.setProperty("top","78px","important");
+  panel.style.setProperty("right","12px","important");
+  panel.style.setProperty("left","12px","important");
+  panel.style.setProperty("width","auto","important");
+  panel.style.setProperty("max-width","620px","important");
+  panel.style.setProperty("max-height","72vh","important");
+  panel.style.setProperty("overflow-y","auto","important");
+  panel.style.setProperty("z-index","99999","important");
+  panel.style.setProperty("background","#fff","important");
+  panel.style.setProperty("box-shadow","0 12px 36px #0005","important");
+  panel.style.setProperty("border","2px solid #ead5df","important");
+  panel.style.setProperty("border-radius","16px","important");
+  panel.style.setProperty("padding","16px","important");
+  panel.style.setProperty("margin","0","important");
 }
-
 function renderUpcomingEvents(){
   const target=document.getElementById("upcomingEventsList");
   if(!target)return;
