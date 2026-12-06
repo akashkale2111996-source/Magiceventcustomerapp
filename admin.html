@@ -273,24 +273,30 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       <div id="adminGalleryItems"></div>
     </div>
 
-    <div class="card" id="customerCrmCard">
-      <h2>👥 Customer Database & WhatsApp Campaign</h2>
-      <p class="small">Login केलेले ग्राहक येथे दिसतील. WhatsApp Campaign फक्त संमती दिलेल्या ग्राहकांसाठी उपलब्ध आहे.</p>
-      <button type="button" onclick="loadCustomerCRM()">🔄 Refresh Customer Database</button>
-      <div id="customerCrmSummary" class="small"></div>
-      <input id="customerCrmSearch" type="search" placeholder="🔍 नाव किंवा मोबाईल शोधा..." oninput="filterCustomerCRM()">
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button type="button" class="btn-secondary" style="flex:1" onclick="selectAllOptedCustomers(true)">Select All Opted-in</button>
-        <button type="button" class="btn-secondary" style="flex:1" onclick="selectAllOptedCustomers(false)">Clear Selection</button>
+    <details class="card" id="whatsappCampaignFolder" style="width:100%;box-sizing:border-box;margin:18px 0;padding:0;overflow:hidden">
+      <summary style="cursor:pointer;list-style:none;padding:18px 20px;font-size:22px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(135deg,#7d365a,#a85d7c);color:#fff;border-radius:12px">
+        <span>📁 WhatsApp Campaigning</span>
+        <span aria-hidden="true" style="font-size:18px">＋ / −</span>
+      </summary>
+      <div class="card" id="customerCrmCard" style="box-shadow:none;border:0;margin:0;padding:18px 14px">
+        <h2>👥 Customer Database</h2>
+        <p class="small">Login केलेले ग्राहक येथे दिसतील. WhatsApp Campaign फक्त संमती दिलेल्या ग्राहकांसाठी उपलब्ध आहे.</p>
+        <button type="button" onclick="loadCustomerCRM()">🔄 Refresh Customer Database</button>
+        <div id="customerCrmSummary" class="small"></div>
+        <input id="customerCrmSearch" type="search" placeholder="🔍 नाव किंवा मोबाईल शोधा..." oninput="filterCustomerCRM()">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn-secondary" style="flex:1" onclick="selectAllOptedCustomers(true)">Select All Opted-in</button>
+          <button type="button" class="btn-secondary" style="flex:1" onclick="selectAllOptedCustomers(false)">Clear Selection</button>
+        </div>
+        <div id="customerCrmList"><p>Refresh दाबून ग्राहकांची यादी लोड करा.</p></div>
+        <h3>📣 WhatsApp Offer Campaign</h3>
+        <label>Offer / Message<textarea id="crmCampaignMessage" rows="4" placeholder="नमस्कार! Magic Events & Decorators कडून खास ऑफर..."></textarea></label>
+        <p class="small">सुरक्षित Manual पद्धत: प्रत्येक ग्राहकाचा WhatsApp Chat स्वतंत्रपणे उघडेल. तुम्ही तपासून Send करा. हा Bulk Auto-Send नाही.</p>
+        <button type="button" onclick="prepareCustomerCampaign()">Prepare Campaign</button>
+        <div id="crmCampaignStatus" class="status" aria-live="polite"></div>
+        <button type="button" id="crmNextWhatsApp" class="btn-success" style="display:none" onclick="openNextCustomerWhatsApp()">➡️ Open Next WhatsApp</button>
       </div>
-      <div id="customerCrmList"><p>Refresh दाबून ग्राहकांची यादी लोड करा.</p></div>
-      <h3>📣 WhatsApp Offer Campaign</h3>
-      <label>Offer / Message<textarea id="crmCampaignMessage" rows="4" placeholder="नमस्कार! Magic Events & Decorators कडून खास ऑफर..."></textarea></label>
-      <p class="small">सुरक्षित Manual पद्धत: प्रत्येक ग्राहकाचा WhatsApp Chat स्वतंत्रपणे उघडेल. तुम्ही तपासून Send करा. हा Bulk Auto-Send नाही.</p>
-      <button type="button" onclick="prepareCustomerCampaign()">Prepare Campaign</button>
-      <div id="crmCampaignStatus" class="status" aria-live="polite"></div>
-      <button type="button" id="crmNextWhatsApp" class="btn-success" style="display:none" onclick="openNextCustomerWhatsApp()">➡️ Open Next WhatsApp</button>
-    </div>
+    </details>
 
     <button class="btn-secondary" id="bottomLogout" onclick="logout()" style="margin:18px 0 28px">🚪 Logout</button>
   </div>
