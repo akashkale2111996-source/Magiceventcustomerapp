@@ -228,11 +228,6 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       <button type="button" onclick="generatePendingPaymentReport()">View Pending Payment Report</button>
       <div id="pendingReportResult"></div>
     </div>
-    <div class="card" id="customerFeedbackCard">
-      <h2>⭐ Customer Feedback & Reviews</h2>
-      <button type="button" onclick="loadAdminFeedback()">🔄 Refresh Feedback</button>
-      <div id="adminFeedbackList"><p>Feedback will appear here.</p></div>
-    </div>
     <div class="card" id="yearlyReportCard">
       <h2>📅 Yearly Business Report</h2>
       <label for="reportYear">Select Year</label>
@@ -240,6 +235,16 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       <button onclick="generateYearlyReport()">View Yearly Report</button>
       <div id="yearlyReportResult"></div>
     </div>
+    <details class="card" id="customerFeedbackFolder" style="margin-top:22px">
+      <summary style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#7d365a;color:#fff;padding:18px;border-radius:16px;font-size:22px;font-weight:700">
+        <span>📁 Customer Feedback</span><span aria-hidden="true">＋ / −</span>
+      </summary>
+      <div id="customerFeedbackCard" style="padding-top:18px">
+        <h2>⭐ Customer Feedback & Reviews</h2>
+        <button type="button" onclick="loadAdminFeedback()">🔄 Refresh Feedback</button>
+        <div id="adminFeedbackList"><p>Feedback will appear here.</p></div>
+      </div>
+    </details>
 <div class="card gallery-upload-area" style="width:100%;box-sizing:border-box;margin-top:22px;padding-top:18px;border-top:2px solid #ead9e2">
         <h3>⬆️ Upload New Gallery Photos</h3>
         <label for="galleryItemCategory">📁 Select Customer Gallery Folder</label>
