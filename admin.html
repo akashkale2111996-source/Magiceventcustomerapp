@@ -279,22 +279,10 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
         <span aria-hidden="true" style="font-size:18px">＋ / −</span>
       </summary>
       <div class="card" id="customerCrmCard" style="box-shadow:none;border:0;margin:0;padding:18px 14px">
-        <h2>👥 Customer Database</h2>
-        <p class="small">Login केलेले ग्राहक येथे दिसतील. WhatsApp Campaign फक्त संमती दिलेल्या ग्राहकांसाठी उपलब्ध आहे.</p>
-        <button type="button" onclick="loadCustomerCRM()">🔄 Refresh Customer Database</button>
-        <div id="customerCrmSummary" class="small"></div>
-        <input id="customerCrmSearch" type="search" placeholder="🔍 नाव किंवा मोबाईल शोधा..." oninput="filterCustomerCRM()">
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button" class="btn-secondary" style="flex:1" onclick="selectAllOptedCustomers(true)">Select All Opted-in</button>
-          <button type="button" class="btn-secondary" style="flex:1" onclick="selectAllOptedCustomers(false)">Clear Selection</button>
-        </div>
-        <div id="customerCrmList"><p>Refresh दाबून ग्राहकांची यादी लोड करा.</p></div>
-        <h3>📣 WhatsApp Offer Campaign</h3>
-        <label>Offer / Message<textarea id="crmCampaignMessage" rows="4" placeholder="नमस्कार! Magic Events & Decorators कडून खास ऑफर..."></textarea></label>
-        <p class="small">सुरक्षित Manual पद्धत: प्रत्येक ग्राहकाचा WhatsApp Chat स्वतंत्रपणे उघडेल. तुम्ही तपासून Send करा. हा Bulk Auto-Send नाही.</p>
-        <button type="button" onclick="prepareCustomerCampaign()">Prepare Campaign</button>
-        <div id="crmCampaignStatus" class="status" aria-live="polite"></div>
-        <button type="button" id="crmNextWhatsApp" class="btn-success" style="display:none" onclick="openNextCustomerWhatsApp()">➡️ Open Next WhatsApp</button>
+        <h2>👥 Customer Data</h2>
+        <button type="button" onclick="loadCustomerCRM()">🔄 Refresh Customer Data</button>
+        <div id="customerCrmSummary" class="small">ग्राहकांची माहिती पाहण्यासाठी Refresh दाबा.</div>
+        <div id="customerCrmList"><p>ग्राहकांची माहिती येथे दिसेल.</p></div>
       </div>
     </details>
 
@@ -1211,8 +1199,6 @@ async function loadBookings(setupLiveListener=true){
 }
 
 let customerCRMCache=[];
-let customerCampaignQueue=[];
-let customerCampaignIndex=0;
 
 function crmEsc(value){return esc(value);}
 async function loadCustomerCRM(){
@@ -1229,65 +1215,23 @@ async function loadCustomerCRM(){
     });
     renderCustomerCRM();
   }catch(error){
-    area.textContent="Customer Database लोड झाले नाही: "+error.message;
+    area.textContent="Customer Data लोड झाले नाही: "+error.message;
   }
 }
 function renderCustomerCRM(){
   const area=document.getElementById("customerCrmList");
   const summary=document.getElementById("customerCrmSummary");
   if(!area)return;
-  const q=String(document.getElementById("customerCrmSearch")?.value||"").trim().toLowerCase();
-  const rows=customerCRMCache.filter(x=>(String(x.name||"")+" "+String(x.phone||"")).toLowerCase().includes(q));
-  const opted=customerCRMCache.filter(x=>x.marketingConsent===true).length;
-  if(summary)summary.textContent=`एकूण ग्राहक: ${customerCRMCache.length} · WhatsApp Marketing संमती: ${opted}`;
-  if(!rows.length){area.innerHTML="<p>ग्राहक सापडले नाहीत.</p>";return;}
-  area.innerHTML=rows.map(x=>{
-    const id=crmEsc(x.id),name=crmEsc(x.name||"Customer"),phone=crmEsc(x.phone||"मोबाईल उपलब्ध नाही");
-    const last=x.lastLoginAt&&x.lastLoginAt.toDate?x.lastLoginAt.toDate().toLocaleDateString("en-IN"):"-";
-    const created=x.createdAt&&x.createdAt.toDate?x.createdAt.toDate().toLocaleDateString("en-IN"):"-";
-    const consent=x.marketingConsent===true;
-    return `<div class="card crm-customer-row" data-search="${crmEsc((name+" "+phone).toLowerCase())}" style="margin:8px 0;padding:10px">
-      <label style="display:flex;gap:8px;align-items:flex-start">
-        <input class="crm-customer-check" type="checkbox" value="${id}" ${consent?"":"disabled"} style="width:auto;margin-top:4px">
-        <span><b>${name}</b><br>📱 ${phone}<br><small>Registered: ${created} · Last Login: ${last}</small><br><small>${consent?"✅ WhatsApp Marketing consent":"⛔ Marketing consent नाही"}</small></span>
-      </label>
+  if(summary)summary.textContent="एकूण ग्राहक: "+customerCRMCache.length;
+  if(!customerCRMCache.length){area.innerHTML="<p>अजून ग्राहकांची माहिती उपलब्ध नाही.</p>";return;}
+  area.innerHTML=customerCRMCache.map((x,index)=>{
+    const name=crmEsc(x.name||"नाव उपलब्ध नाही");
+    const phone=crmEsc(x.phone||"मोबाईल नंबर उपलब्ध नाही");
+    return `<div class="card" style="margin:8px 0;padding:12px;display:flex;gap:10px;align-items:center">
+      <b style="min-width:28px">${index+1}.</b>
+      <div><b>👤 ${name}</b><br><span>📱 ${phone}</span></div>
     </div>`;
   }).join("");
-}
-function filterCustomerCRM(){renderCustomerCRM();}
-function selectAllOptedCustomers(select){
-  document.querySelectorAll(".crm-customer-check:not(:disabled)").forEach(el=>el.checked=!!select);
-}
-function prepareCustomerCampaign(){
-  const message=String(document.getElementById("crmCampaignMessage")?.value||"").trim();
-  if(!message){alert("कृपया Offer Message लिहा.");return;}
-  customerCampaignQueue=Array.from(document.querySelectorAll(".crm-customer-check:checked")).map(el=>{
-    const x=customerCRMCache.find(c=>c.id===el.value);
-    return x?{name:x.name||"Customer",phone:String(x.phone||"").replace(/\D/g,"")}:null;
-  }).filter(x=>x&&/^\d{10}$/.test(x.phone));
-  customerCampaignIndex=0;
-  const status=document.getElementById("crmCampaignStatus");
-  const next=document.getElementById("crmNextWhatsApp");
-  if(!customerCampaignQueue.length){status.textContent="वैध मोबाईल नंबर आणि Marketing Consent असलेला ग्राहक निवडा.";next.style.display="none";return;}
-  status.textContent=`${customerCampaignQueue.length} ग्राहक निवडले. पुढील बटण दाबून प्रत्येक WhatsApp Chat उघडा.`;
-  next.style.display="block";
-}
-function openNextCustomerWhatsApp(){
-  if(customerCampaignIndex>=customerCampaignQueue.length){
-    document.getElementById("crmCampaignStatus").textContent="Campaign यादी पूर्ण झाली. प्रत्येक मेसेज तुम्ही WhatsApp मध्ये स्वतः Send केला पाहिजे.";
-    document.getElementById("crmNextWhatsApp").style.display="none";
-    return;
-  }
-  const customer=customerCampaignQueue[customerCampaignIndex];
-  const raw=String(document.getElementById("crmCampaignMessage").value||"");
-  const personalized=raw.replaceAll("{name}",customer.name);
-  const url="https://wa.me/91"+customer.phone+"?text="+encodeURIComponent(personalized);
-  window.open(url,"_blank");
-  customerCampaignIndex++;
-  document.getElementById("crmCampaignStatus").textContent=`${customerCampaignIndex}/${customerCampaignQueue.length} WhatsApp Chat उघडले. Send करून परत या आणि Open Next WhatsApp दाबा.`;
-  if(customerCampaignIndex>=customerCampaignQueue.length){
-    document.getElementById("crmNextWhatsApp").textContent="Campaign List Complete";
-  }
 }
 
 async function loadAdminFeedback(){
@@ -1379,4 +1323,4 @@ async function rejectPayment(paymentId){
 }
 </script>
 </body>
-</html>
+  </html>
