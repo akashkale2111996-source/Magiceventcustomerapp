@@ -1218,6 +1218,10 @@ async function loadCustomerCRM(){
     area.textContent="Customer Data लोड झाले नाही: "+error.message;
   }
 }
+function crmDate(value){
+  if(!value)return "माहिती उपलब्ध नाही";
+  try{const d=value.toDate?value.toDate():new Date(value);return isNaN(d.getTime())?"माहिती उपलब्ध नाही":d.toLocaleString("en-IN");}catch(e){return "माहिती उपलब्ध नाही";}
+}
 function renderCustomerCRM(){
   const area=document.getElementById("customerCrmList");
   const summary=document.getElementById("customerCrmSummary");
@@ -1227,11 +1231,39 @@ function renderCustomerCRM(){
   area.innerHTML=customerCRMCache.map((x,index)=>{
     const name=crmEsc(x.name||"नाव उपलब्ध नाही");
     const phone=crmEsc(x.phone||"मोबाईल नंबर उपलब्ध नाही");
-    return `<div class="card" style="margin:8px 0;padding:12px;display:flex;gap:10px;align-items:center">
-      <b style="min-width:28px">${index+1}.</b>
-      <div><b>👤 ${name}</b><br><span>📱 ${phone}</span></div>
+    const uid=String(x.id).replace(/[^a-zA-Z0-9_-]/g,"");
+    return `<div class="card" style="margin:8px 0;padding:12px">
+      <div style="display:flex;gap:10px;align-items:center"><b style="min-width:28px">${index+1}.</b><div><b>👤 ${name}</b><br><span>📱 ${phone}</span></div></div>
+      <button type="button" style="margin-top:10px;width:100%" onclick="openCustomerDetails('${uid}')">👁️ ग्राहकाची पूर्ण माहिती पाहा</button>
+      <div id="customerDetails_${uid}" class="small" style="display:none;margin-top:12px;padding:12px;background:#fff7f8;border-radius:10px"></div>
     </div>`;
   }).join("");
+}
+async function openCustomerDetails(uid){
+  const box=document.getElementById("customerDetails_"+uid);if(!box)return;
+  if(box.style.display==="block"){box.style.display="none";return;}
+  box.style.display="block";box.textContent="ग्राहकाची माहिती लोड होत आहे...";
+  try{
+    const customer=customerCRMCache.find(x=>x.id===uid)||{};
+    const [bookingSnap,paymentSnap]=await Promise.all([
+      db.collection("Bookings").where("Customer UID","==",uid).get(),
+      db.collection("PendingPayments").where("customerUid","==",uid).get()
+    ]);
+    const bookings=bookingSnap.docs.map(d=>({id:d.id,...d.data()}));
+    const payments=paymentSnap.docs.map(d=>({id:d.id,...d.data()}));
+    let html=`<b>👤 ${crmEsc(customer.name||"नाव उपलब्ध नाही")}</b><br>📱 ${crmEsc(customer.phone||"नंबर उपलब्ध नाही")}<br>📧 ${crmEsc(customer.email||"नाही")}<br>🗓️ Registration: ${crmEsc(crmDate(customer.createdAt))}<br>🕒 Last Login: ${crmEsc(crmDate(customer.lastLoginAt))}<br><hr><b>📋 Booking History (${bookings.length})</b>`;
+    if(!bookings.length)html+="<p>या ग्राहकाची Booking सापडली नाही.</p>";
+    bookings.forEach((b,i)=>{
+      html+=`<div style="padding:8px 0;border-bottom:1px solid #eadde3"><b>${i+1}. ${crmEsc(b["Event type"]||b.eventType||"Event")}</b><br>📅 ${crmEsc(b["Event date"]||b.eventDate||"तारीख नाही")}<br>📍 ${crmEsc(b["Event location"]||b.eventLocation||"ठिकाण नाही")}<br>📌 Status: ${crmEsc(b["Booking Status"]||b.Status||"Pending")}<br>💰 Total: ₹${crmEsc(b["Total Amount"]??b.totalAmount??"0")} | Paid: ₹${crmEsc(b["Advance Amount"]??b.advanceAmount??"0")} | Balance: ₹${crmEsc(b["Remaining Amount"]??b.remainingAmount??"0")}`;
+      const history=Array.isArray(b["Payment History"])?b["Payment History"]:[];
+      if(history.length){html+="<br><b>Payment History:</b>";history.forEach(h=>{html+=`<br>• ₹${crmEsc(h.amount??"")} – ${crmEsc(h.date||"")} – ${crmEsc(h.method||"")} – ${crmEsc(h.note||"")}`;});}
+      html+="</div>";
+    });
+    html+=`<hr><b>💳 Payment Submissions (${payments.length})</b>`;
+    if(!payments.length)html+="<p>स्वतंत्र Payment Submission सापडले नाही.</p>";
+    payments.forEach((p,i)=>{html+=`<div style="padding:6px 0">${i+1}. ₹${crmEsc(p.amount??"")} | ${crmEsc(p.method||"")} | UTR: ${crmEsc(p.utr||"नाही")} | Status: ${crmEsc(p.status||"")} | ${crmEsc(crmDate(p.createdAt))}</div>`;});
+    box.innerHTML=html;
+  }catch(error){box.textContent="माहिती लोड झाली नाही: "+error.message;}
 }
 
 async function loadAdminFeedback(){
@@ -1323,4 +1355,4 @@ async function rejectPayment(paymentId){
 }
 </script>
 </body>
-  </html>
+</html>
