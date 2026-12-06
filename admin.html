@@ -157,30 +157,33 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
     <div class="card" id="adminGalleryManager">
       <h2>🖼️ Customer Gallery Manager</h2>
       <p class="small">मोबाईल Gallery मधून फोटो निवडा आणि योग्य Customer Gallery Folder मध्ये Upload करा.</p>
-      <label for="galleryItemCategory">📁 Select Customer Gallery Folder</label>
-      <select id="galleryItemCategory">
-        <option value="Birthday">🎂 Birthday</option>
-        <option value="Wedding">💍 Wedding</option>
-        <option value="Catering Services">🍽 Catering</option>
-        <option value="Decoration">✨ Decoration</option>
-        <option value="Baby Shower">👶 Baby Shower</option>
-        <option value="Baby Welcome">👶 Baby Welcome</option>
-        <option value="Name Ceremony">🎉 Name Ceremony</option>
-        <option value="Car Decoration">🚗 Car Decoration</option>
-        <option value="Theme Party">🎊 Theme Party</option>
-        <option value="Corporate Events">🏢 Corporate Events</option>
-        <option value="Anniversary">💐 Anniversary</option>
-        <option value="Mehndi & Makeup">💄 Mehndi & Makeup</option>
-        <option value="Anchors">🎤 Anchors</option>
-        <option value="Sound System and Lights">🔊 Sound System & Lights</option>
-        <option value="Other">📂 Other</option>
-      </select>
-      <label for="galleryItemFiles">📷 Select Photos (multiple photos allowed)</label>
-      <input id="galleryItemFiles" type="file" accept="image/*" multiple>
-      <p class="small">फोटो निवडल्यानंतर Upload बटण दाबा. इंटरनेट सुरू ठेवा. प्रत्येक फोटो 10 MB पेक्षा कमी ठेवा.</p>
-      <button type="button" id="uploadGalleryBtn" onclick="uploadCustomerGalleryPhotos()">⬆️ Upload Photos to Selected Folder</button>
-      <div id="galleryUploadProgress" class="small" aria-live="polite"></div>
       <div id="adminGalleryItems"></div>
+      <div class="gallery-upload-area" style="margin-top:22px;padding-top:18px;border-top:2px solid #ead9e2">
+        <h3>⬆️ Upload New Gallery Photos</h3>
+        <label for="galleryItemCategory">📁 Select Customer Gallery Folder</label>
+        <select id="galleryItemCategory">
+          <option value="Birthday">🎂 Birthday</option>
+          <option value="Wedding">💍 Wedding</option>
+          <option value="Catering Services">🍽 Catering</option>
+          <option value="Decoration">✨ Decoration</option>
+          <option value="Baby Shower">👶 Baby Shower</option>
+          <option value="Baby Welcome">👶 Baby Welcome</option>
+          <option value="Name Ceremony">🎉 Name Ceremony</option>
+          <option value="Car Decoration">🚗 Car Decoration</option>
+          <option value="Theme Party">🎊 Theme Party</option>
+          <option value="Corporate Events">🏢 Corporate Events</option>
+          <option value="Anniversary">💐 Anniversary</option>
+          <option value="Mehndi & Makeup">💄 Mehndi & Makeup</option>
+          <option value="Anchors">🎤 Anchors</option>
+          <option value="Sound System and Lights">🔊 Sound System & Lights</option>
+          <option value="Other">📂 Other</option>
+        </select>
+        <label for="galleryItemFiles">📷 Select Photos (multiple photos allowed)</label>
+        <input id="galleryItemFiles" type="file" accept="image/*" multiple>
+        <p class="small">फोटो निवडल्यानंतर Upload बटण दाबा. इंटरनेट सुरू ठेवा. प्रत्येक फोटो 10 MB पेक्षा कमी ठेवा.</p>
+        <button type="button" id="uploadGalleryBtn" onclick="uploadCustomerGalleryPhotos()">⬆️ Upload Photos to Selected Folder</button>
+        <div id="galleryUploadProgress" class="small" aria-live="polite"></div>
+      </div>
     </div>
 
     <div class="pending-folder-grid">
@@ -1140,4 +1143,4 @@ async function rejectPayment(paymentId){
 }
 </script>
 </body>
-</html>
+  </html>
