@@ -1202,7 +1202,8 @@
     }
 
     function imageUrl(file) {
-      return file.startsWith("http") ? file : SITE_BASE + file;
+      if (!file) return "";
+      return file.indexOf("http://") === 0 || file.indexOf("https://") === 0 ? file : SITE_BASE + file;
     }
 
     function makeBackButton(label, callback) {
@@ -1245,20 +1246,74 @@
     }
 
     let liveGalleryItems = [];
+
+    function normalizeGalleryCategory(value) {
+      return String(value || "Other")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+    }
+
+    function findGalleryAlbumKey(category) {
+      const normalized = normalizeGalleryCategory(category);
+      const aliases = {
+        birthday: "birthday",
+        birthdayparty: "birthday",
+        babyshower: "baby",
+        babywelcome: "welcome",
+        wedding: "wedding",
+        weddingplanner: "wedding",
+        cardecoration: "car",
+        nameceremony: "nameCeremony",
+        mehendi: "mehendi",
+        mehendiartist: "mehendi",
+        makeup: "makeup",
+        makeupartist: "makeup",
+        catering: "catering",
+        cateringservices: "catering",
+        corporate: "corporate",
+        corporateevents: "corporate",
+        anchors: "anchors",
+        soundsystemandlights: "sound",
+        soundsystem: "sound"
+      };
+      if (aliases[normalized]) return aliases[normalized];
+
+      return Object.keys(albumData).find((key) =>
+        normalizeGalleryCategory(albumData[key].event || albumData[key].title) === normalized
+      ) || "";
+    }
+
     async function loadCustomerGallery() {
       if (!customerDB) return;
       try {
         const snap = await customerDB.collection("Gallery").where("active", "==", true).get();
         liveGalleryItems = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+        // Put Admin-uploaded photos inside their matching category album,
+        // instead of creating a separate top-level card for every photo.
         liveGalleryItems.forEach(item => {
-          const key = "live_" + item.id;
-          albumData[key] = {
-            title: "✨ " + (item.title || "New Decoration Photo"),
-            cover: item.imageUrl,
-            images: [item.imageUrl],
-            event: item.category || "Other"
-          };
+          if (!item.imageUrl) return;
+          const category = item.category || "Other";
+          let albumKey = findGalleryAlbumKey(category);
+
+          if (!albumKey) {
+            albumKey = "customer_" + normalizeGalleryCategory(category);
+            if (!albumData[albumKey]) {
+              albumData[albumKey] = {
+                title: "📁 " + category,
+                cover: item.imageUrl,
+                images: [],
+                event: category
+              };
+            }
+          }
+
+          const album = albumData[albumKey];
+          album.images = Array.isArray(album.images) ? album.images : [];
+          if (!album.images.includes(item.imageUrl)) album.images.push(item.imageUrl);
+          if (!album.cover) album.cover = item.imageUrl;
         });
+
         renderGalleryFolders();
       } catch (error) {
         console.warn("Customer gallery could not load:", error);
@@ -1896,4 +1951,4 @@
     go("home");
   </script>
 </body>
-</html>
+  </html>
