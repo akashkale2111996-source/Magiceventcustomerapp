@@ -903,19 +903,38 @@ async function loadAdminGalleryItems(){
   }catch(error){box.textContent="Gallery load error: "+error.message;}
 }
 
+function setAdminHomeVisibility(showHome){
+  const dashboard=document.getElementById("businessQuickSummary");
+  const refresh=document.querySelector('button[onclick="loadBookings()"]');
+  if(dashboard) dashboard.style.display=showHome?"block":"none";
+  if(refresh) refresh.style.display=showHome?"block":"none";
+  const calendar=document.getElementById("bookingCalendarCard");
+  const monthly=document.getElementById("monthlyReportCard");
+  if(calendar) calendar.style.display=showHome?"block":"none";
+  if(monthly) monthly.style.display=showHome?"block":"none";
+}
 function openPendingFolder(){
+  setAdminHomeVisibility(false);
   document.querySelector(".pending-folder-grid").style.display="none";
+  document.querySelector(".folder-grid").style.display="none";
+  document.getElementById("activeFolder").style.display="none";
+  document.getElementById("cancelledFolder").style.display="none";
   document.getElementById("pendingPaymentFolder").style.display="block";
   window.scrollTo({top:0,behavior:"smooth"});
 }
 function closePendingFolder(){
   document.getElementById("pendingPaymentFolder").style.display="none";
   document.querySelector(".pending-folder-grid").style.display="grid";
+  document.querySelector(".folder-grid").style.display="grid";
+  setAdminHomeVisibility(true);
   window.scrollTo({top:0,behavior:"smooth"});
 }
 
 function openBookingFolder(folder){
+  setAdminHomeVisibility(false);
   document.querySelector(".folder-grid").style.display="none";
+  document.querySelector(".pending-folder-grid").style.display="none";
+  document.getElementById("pendingPaymentFolder").style.display="none";
   document.getElementById("activeFolder").style.display=folder==="active"?"block":"none";
   document.getElementById("cancelledFolder").style.display=folder==="cancelled"?"block":"none";
   window.scrollTo({top:0,behavior:"smooth"});
@@ -924,6 +943,8 @@ function closeBookingFolders(){
   document.getElementById("activeFolder").style.display="none";
   document.getElementById("cancelledFolder").style.display="none";
   document.querySelector(".folder-grid").style.display="grid";
+  document.querySelector(".pending-folder-grid").style.display="grid";
+  setAdminHomeVisibility(true);
   window.scrollTo({top:0,behavior:"smooth"});
 }
 
@@ -1248,4 +1269,4 @@ async function rejectPayment(paymentId){
 }
 </script>
 </body>
-  </html>
+        </html>
