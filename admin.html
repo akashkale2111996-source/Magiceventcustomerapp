@@ -301,25 +301,39 @@ async function login(){
   const email=document.getElementById("email").value.trim();
   const password=document.getElementById("password").value;
   const msg=document.getElementById("loginMsg");
+  const btn=document.querySelector('#loginBox button[onclick="login()"]');
   msg.textContent="Logging in...";
   if(!email || !password){msg.textContent="Email आणि Password भरा.";alert("Email आणि Password भरा.");return;}
-  if(typeof firebase==="undefined" || !firebase.apps || !firebase.apps.length){
-    msg.textContent="Firebase load झाले नाही. Internet तपासा आणि पेज Refresh करा.";
+  if(typeof firebase==="undefined" || !firebase.apps || !firebase.apps.length || !auth){
+    msg.textContent="Firebase SDK load झाले नाही. Internet तपासा आणि पेज Refresh करा.";
     alert(msg.textContent);return;
   }
+  if(btn)btn.disabled=true;
   try{
-    await auth.signInWithEmailAndPassword(email,password);
+    const signInPromise=auth.signInWithEmailAndPassword(email,password);
+    const timeoutPromise=new Promise((_,reject)=>setTimeout(()=>reject(new Error("LOGIN_TIMEOUT")),20000));
+    await Promise.race([signInPromise,timeoutPromise]);
     msg.textContent="Login successful.";
   }catch(error){
-    msg.textContent="Login failed: "+(error.code||"")+" "+(error.message||"");
+    let detail=(error.code||"")+" "+(error.message||"");
+    if(error.message==="LOGIN_TIMEOUT") detail="Firebase कडून 20 सेकंदात उत्तर आले नाही. Internet तपासा; Firebase Console मधील Authentication > Sign-in method मध्ये Email/Password Enabled आहे का तपासा.";
+    else if(error.code==="auth/unauthorized-domain") detail="हा Admin website domain Firebase Authentication मध्ये Authorized domains मध्ये Add करा.";
+    else if(error.code==="auth/network-request-failed") detail="Internet किंवा Firebase network connection मध्ये अडचण आहे.";
+    else if(error.code==="auth/invalid-credential" || error.code==="auth/wrong-password" || error.code==="auth/user-not-found") detail="Email किंवा Password चुकीचा आहे.";
+    msg.textContent="Login failed: "+detail;
     alert(msg.textContent);
+  }finally{
+    if(btn)btn.disabled=false;
   }
 }
-function logout(){auth.signOut();}
+function logout(){auth.signOut().catch(error=>alert("Logout failed: "+(error.message||error)));}
 auth.onAuthStateChanged(user=>{
   document.getElementById("loginBox").style.display=user?"none":"block";
   document.getElementById("dashboard").style.display=user?"block":"none"; if(user)loadAdminGalleryItems();
   if(user)showDashboard();
+},error=>{
+  const msg=document.getElementById("loginMsg");
+  if(msg)msg.textContent="Firebase Auth Error: "+(error.code||"")+" "+(error.message||"");
 });
 function showDashboard(){
   document.getElementById("loginBox").style.display="none";
