@@ -1065,15 +1065,20 @@ async function loadBookings(setupLiveListener=true){
           const note=prompt("Quotation details / included services:",data["Quotation Note"]||"");
           if(note===null)return;
           try{
+            const nextQuotationVersion = Number(data["Quotation Version"] || 0) + 1;
             await item.ref.update({
               "Total Amount":total,
               "Advance Amount":advance,
               "Remaining Amount":Math.max(0,total-advance),
               "Quotation Note":note,
+              "Quotation Version":nextQuotationVersion,
               "Quotation Status":"Sent",
+              "Quotation Response":firebase.firestore.FieldValue.delete(),
+              "Quotation Response Note":firebase.firestore.FieldValue.delete(),
+              "Quotation Responded At":firebase.firestore.FieldValue.delete(),
               "Quotation Updated At":firebase.firestore.FieldValue.serverTimestamp()
             });
-            alert("Digital quotation Customer App मध्ये पाठवले आहे.");
+            alert("Digital quotation v"+nextQuotationVersion+" Customer App मध्ये पाठवले आहे. जुन्या response ला reset केले आहे.");
             loadBookings();
           }catch(error){alert("Quotation save झाले नाही: "+error.message);}
         };
@@ -1269,4 +1274,4 @@ async function rejectPayment(paymentId){
 }
 </script>
 </body>
-        </html>
+  </html>
