@@ -723,6 +723,15 @@
           <button type="button" class="secondary" onclick="customerLogout()">Logout</button>
           <div id="myAccountResults" style="margin-top:12px"></div>
           <div class="card" style="margin-top:14px;background:#fff7f8;border:1px solid #ead5df">
+            <h3>📣 Offers & Updates</h3>
+            <label style="display:flex;gap:9px;align-items:flex-start;font-weight:500">
+              <input id="marketingConsent" type="checkbox" style="width:auto;margin-top:4px">
+              मला Magic Events & Decorators कडून WhatsApp वर ऑफर्स आणि कार्यक्रमांच्या अपडेट्स मिळण्यास संमती आहे.
+            </label>
+            <button type="button" class="secondary" onclick="saveMarketingConsent()">Save Preference</button>
+            <p id="marketingConsentMessage" class="status" aria-live="polite"></p>
+          </div>
+          <div class="card" style="margin-top:14px;background:#fff7f8;border:1px solid #ead5df">
             <h3>⭐ Feedback & Review</h3>
             <p>कार्यक्रमाचा अनुभव सांगा. तुमचा अभिप्राय आम्हाला मदत करेल.</p>
             <label>Rating
@@ -821,7 +830,7 @@
       document.getElementById("accountMessage").textContent = registering ? "Enter your name, mobile number and password." : "Enter your registered mobile number and password.";
     }
 
-    function updateCustomerAccountUI(user) {
+    async function updateCustomerAccountUI(user) {
       document.body.classList.toggle("customer-authenticated", !!user);
       const authCard = document.getElementById("accountAuthCard");
       const profileCard = document.getElementById("accountProfileCard");
@@ -833,21 +842,54 @@
         const profileInfo = document.getElementById("accountProfilePhone");
         welcome.textContent = "Welcome to Magic Events!";
         profileInfo.textContent = "Loading profile...";
-        if (customerDB) customerDB.collection("Customers").doc(user.uid).get().then(doc => {
-          if (doc.exists) {
-            const profile = doc.data();
-            welcome.textContent = "Welcome, " + (profile.name || "Customer") + "!";
-            profileInfo.textContent = "👤 Name: " + (profile.name || "Not available") + "\n📱 Mobile: " + (profile.phone || "Not available");
-            profileInfo.style.whiteSpace = "pre-line";
-          } else {
-            profileInfo.textContent = "Profile details not found. Please contact support.";
-          }
-        }).catch(err => {
-          profileInfo.textContent = "Could not load profile: " + err.message;
-          console.warn("Customer profile read error", err);
-        });
+        if (!customerDB) return;
+        try {
+          const ref = customerDB.collection("Customers").doc(user.uid);
+          const snap = await ref.get();
+          const existing = snap.exists ? snap.data() : {};
+          const phone = existing.phone || (user.email ? user.email.split("@")[0] : "");
+          const name = existing.name || user.displayName || "Customer";
+          // Upsert on every login: backfills existing accounts and updates last-login metadata.
+          await ref.set({
+            uid: user.uid,
+            name,
+            phone,
+            email: user.email || "",
+            createdAt: existing.createdAt || firebase.firestore.FieldValue.serverTimestamp(),
+            lastLoginAt: firebase.firestore.FieldValue.serverTimestamp(),
+            marketingConsent: existing.marketingConsent === true,
+            marketingConsentUpdatedAt: existing.marketingConsentUpdatedAt || null
+          }, { merge: true });
+          welcome.textContent = "Welcome, " + name + "!";
+          profileInfo.textContent = "👤 Name: " + name + "\\n📱 Mobile: " + (phone || "Not available");
+          profileInfo.style.whiteSpace = "pre-line";
+          const consent = document.getElementById("marketingConsent");
+          if (consent) consent.checked = existing.marketingConsent === true;
+        } catch (err) {
+          profileInfo.textContent = "Could not sync profile: " + err.message;
+          console.warn("Customer profile sync error", err);
+        }
       } else {
         document.getElementById("myAccountResults").innerHTML = "";
+      }
+    }
+
+    async function saveMarketingConsent() {
+      const user = customerAuth && customerAuth.currentUser;
+      const message = document.getElementById("marketingConsentMessage");
+      if (!user || !customerDB) { message.textContent = "कृपया आधी Login करा."; return; }
+      const checked = document.getElementById("marketingConsent").checked;
+      try {
+        await customerDB.collection("Customers").doc(user.uid).set({
+          marketingConsent: checked,
+          marketingConsentUpdatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          marketingConsentSource: "Customer App"
+        }, { merge: true });
+        message.textContent = checked
+          ? "धन्यवाद! WhatsApp ऑफर्ससाठी तुमची संमती सेव्ह झाली."
+          : "तुमची Marketing संमती बंद केली आहे.";
+      } catch (error) {
+        message.textContent = "Preference सेव्ह झाली नाही: " + error.message;
       }
     }
 
@@ -867,11 +909,24 @@
         if (accountMode === "register") {
           if (!name) throw new Error("Please enter your name.");
           const credential = await customerAuth.createUserWithEmailAndPassword(email, password);
-          await customerDB.collection("Customers").doc(credential.user.uid).set({ name, phone, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+          await customerDB.collection("Customers").doc(credential.user.uid).set({
+            uid: credential.user.uid, name, phone, email,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+            lastLoginAt: firebase.firestore.FieldValue.serverTimestamp(),
+            marketingConsent: false,
+            marketingConsentUpdatedAt: null
+          }, { merge: true });
           message.textContent = "Account created successfully! You are logged in.";
         } else {
           const credential = await customerAuth.signInWithEmailAndPassword(email, password);
           const profile = await customerDB.collection("Customers").doc(credential.user.uid).get();
+          await customerDB.collection("Customers").doc(credential.user.uid).set({
+            uid: credential.user.uid,
+            phone,
+            email,
+            lastLoginAt: firebase.firestore.FieldValue.serverTimestamp(),
+            ...(profile.exists ? {} : { name: "Customer", createdAt: firebase.firestore.FieldValue.serverTimestamp(), marketingConsent: false })
+          }, { merge: true });
           message.textContent = "Login successful!";
           updateCustomerAccountUI(credential.user);
         }
@@ -2034,4 +2089,4 @@
     go("home");
   </script>
 </body>
-  </html>
+            </html>
