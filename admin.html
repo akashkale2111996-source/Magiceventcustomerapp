@@ -152,6 +152,16 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
     <button onclick="login()">Login</button><p id="loginMsg"></p>
   </div>
   <div id="dashboard">
+    <div class="card" id="businessQuickSummary" style="margin:12px 0;background:#fff7e8;border:1px solid #e5c46a">
+      <h2>📈 Business Dashboard</h2>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+        <div class="card"><small>Total Bookings</small><h2 id="dashTotalBookings">0</h2></div>
+        <div class="card"><small>Confirmed / Active</small><h2 id="dashActiveBookings">0</h2></div>
+        <div class="card"><small>Total Paid</small><h2 id="dashTotalPaid">₹0</h2></div>
+        <div class="card"><small>Balance Due</small><h2 id="dashBalanceDue">₹0</h2></div>
+      </div>
+      <p class="small">Summary from current Firestore bookings. Detailed monthly/yearly reports remain below.</p>
+    </div>
     <button onclick="loadBookings()">🔄 Refresh Bookings</button>
 
 
@@ -217,6 +227,11 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       <input type="month" id="pendingReportMonth">
       <button type="button" onclick="generatePendingPaymentReport()">View Pending Payment Report</button>
       <div id="pendingReportResult"></div>
+    </div>
+    <div class="card" id="customerFeedbackCard">
+      <h2>⭐ Customer Feedback & Reviews</h2>
+      <button type="button" onclick="loadAdminFeedback()">🔄 Refresh Feedback</button>
+      <div id="adminFeedbackList"><p>Feedback will appear here.</p></div>
     </div>
     <div class="card" id="yearlyReportCard">
       <h2>📅 Yearly Business Report</h2>
@@ -332,14 +347,14 @@ function logout(){auth.signOut().catch(error=>alert("Logout failed: "+(error.mes
 auth.onAuthStateChanged(user=>{
   document.getElementById("loginBox").style.display=user?"none":"block";
   document.getElementById("dashboard").style.display=user?"block":"none"; if(user)loadAdminGalleryItems();
-  if(user)showDashboard();
+  if(user){showDashboard();loadAdminFeedback();}
 },error=>{
   const msg=document.getElementById("loginMsg");
   if(msg)msg.textContent="Firebase Auth Error: "+(error.code||"")+" "+(error.message||"");
 });
 function showDashboard(){
   document.getElementById("loginBox").style.display="none";
-  document.getElementById("dashboard").style.display="block"; loadAdminGalleryItems();
+  document.getElementById("dashboard").style.display="block"; loadAdminGalleryItems(); loadAdminFeedback();
   const calendarMonth=document.getElementById("bookingCalendarMonth");
   if(calendarMonth && !calendarMonth.value) calendarMonth.value=new Date().toISOString().slice(0,7);
   const monthInput=document.getElementById("reportMonth");
@@ -917,6 +932,17 @@ async function loadBookings(setupLiveListener=true){
   try{
     const snapshot=await db.collection("Bookings").get();
     bookingCache=snapshot.docs.map(doc=>({id:doc.id,ref:doc.ref,data:doc.data()}));
+    const dashTotal=document.getElementById("dashTotalBookings");
+    if(dashTotal){
+      const rows=bookingCache.map(x=>x.data);
+      const active=rows.filter(x=>(x["Booking Status"]||x.Status||"Pending")!=="Cancelled");
+      const paid=rows.reduce((sum,x)=>sum+Number(x["Advance Amount"]||0),0);
+      const due=rows.reduce((sum,x)=>sum+Math.max(0,Number(x["Remaining Amount"]??(Number(x["Total Amount"]||0)-Number(x["Advance Amount"]||0)))),0);
+      document.getElementById("dashTotalBookings").textContent=rows.length;
+      document.getElementById("dashActiveBookings").textContent=active.length;
+      document.getElementById("dashTotalPaid").textContent="₹"+money(paid);
+      document.getElementById("dashBalanceDue").textContent="₹"+money(due);
+    }
     renderUpcomingEvents();
     if(setupLiveListener && !bookingListener){
       bookingListener=db.collection("Bookings").onSnapshot(()=>{
@@ -932,8 +958,10 @@ async function loadBookings(setupLiveListener=true){
         const doc={id:item.id,ref:item.ref,data:()=>item.data};
         const b=item.data,name=bookingName(b),phone=bookingPhone(b),event=bookingEvent(b),date=b["Event Date"]||b.date||"",location=b["Event Address"]||b.location||"",total=Number(b["Total Amount"]||0),advance=Number(b["Advance Amount"]||0),remaining=Number(b["Remaining Amount"]??(total-advance)),status=b["Booking Status"]||b.Status||"Pending";
         const card=document.createElement("div");card.className="card";card.dataset.search=[name,phone,event].join(" ").toLowerCase();
-        card.innerHTML=`<h3>👤 ${esc(name)}</h3><p>📱 ${esc(phone)}</p><p>🎉 Event: ${esc(event)}</p><p>📅 Date: ${esc(date)}</p><p>📍 Location: ${esc(location)}</p><p>💰 Total: ₹${money(total)}</p><p>💵 Advance/Paid: ₹${money(advance)}</p><p>🧾 Remaining: ₹${money(remaining)}</p><label>Booking Status</label><select class="status"><option>Pending</option><option>Confirmed</option><option>Decoration Started</option><option>Event Completed</option><option>Completed</option><option>Cancelled</option></select><button class="updateStatus">Update Status</button><button type="button" class="sendQuotation">🧾 Create / Send Digital Quotation</button><button class="editAmount">Edit Total Amount</button><button class="editAdvance">Edit Advance/Paid Amount</button><button class="editDetails">Edit Booking Details</button><button class="addPayment">➕ Add Payment</button><button class="paymentHistory">Payment History</button><button type="button" class="paymentReminder" style="background:#25D366;color:#fff">📲 WhatsApp Payment Reminder</button><div class="bookingExpenses" style="margin-top:10px;padding:8px;border:1px solid #e6cbd8;border-radius:10px;background:#fff7f8"><button type="button" class="expenseFoldToggle" aria-expanded="false">🧾 Order Expenses (<span class="expenseCount">0</span>) · ₹<span class="expenseFoldTotal">0</span>　＋</button><div class="expenseDetails" hidden><div class="expenseItems"></div><p><b>Total Expenses: ₹<span class="expenseTotal">0</span></b></p><p><b>Customer Paid: ₹<span class="customerPaid">0</span></b></p><p><b>Net After Expenses: ₹<span class="orderProfit">0</span></b></p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><select class="orderExpenseCategory" style="flex:1;min-width:135px"><option>Decoration</option><option>Travel</option><option>Labour</option><option>Sound</option><option>Catering</option><option>Photography</option><option>Material</option><option>Other</option></select><input class="orderExpenseAmount" type="number" min="1" step="0.01" placeholder="Amount ₹" style="flex:1;min-width:110px"></div><input class="orderExpenseDate" type="date" style="width:100%;margin-top:8px"><input class="orderExpenseNote" type="text" placeholder="Expense note (optional)" style="width:100%;margin-top:8px"><button type="button" class="addOrderExpense">➕ Add Expense</button><button type="button" class="orderExpensePdf">📄 Expense / Profit PDF</button></div></div><button type="button" class="cancelBooking btn-secondary">❌ Cancel Booking</button><button type="button" class="deleteBooking btn-danger">🗑️ Delete Booking</button>`;
+        card.innerHTML=`<h3>👤 ${esc(name)}</h3><p>📱 ${esc(phone)}</p><p>🎉 Event: ${esc(event)}</p><p>📅 Date: ${esc(date)}</p><p>📍 Location: ${esc(location)}</p><p>💰 Total: ₹${money(total)}</p><p>💵 Advance/Paid: ₹${money(advance)}</p><p>🧾 Remaining: ₹${money(remaining)}</p><label>Booking Status</label><select class="status"><option>Pending</option><option>Confirmed</option><option>Decoration Started</option><option>Event Completed</option><option>Completed</option><option>Cancelled</option></select><button class="updateStatus">Update Status</button><button type="button" class="sendQuotation">🧾 Create / Send Digital Quotation</button><button type="button" class="whatsappConfirm" style="background:#25D366;color:#fff">📲 WhatsApp Booking Confirmation</button><p class="quotationResponseStatus" style="font-size:13px;color:#7d365a"></p><button class="editAmount">Edit Total Amount</button><button class="editAdvance">Edit Advance/Paid Amount</button><button class="editDetails">Edit Booking Details</button><button class="addPayment">➕ Add Payment</button><button class="paymentHistory">Payment History</button><button type="button" class="paymentReminder" style="background:#25D366;color:#fff">📲 WhatsApp Payment Reminder</button><div class="bookingExpenses" style="margin-top:10px;padding:8px;border:1px solid #e6cbd8;border-radius:10px;background:#fff7f8"><button type="button" class="expenseFoldToggle" aria-expanded="false">🧾 Order Expenses (<span class="expenseCount">0</span>) · ₹<span class="expenseFoldTotal">0</span>　＋</button><div class="expenseDetails" hidden><div class="expenseItems"></div><p><b>Total Expenses: ₹<span class="expenseTotal">0</span></b></p><p><b>Customer Paid: ₹<span class="customerPaid">0</span></b></p><p><b>Net After Expenses: ₹<span class="orderProfit">0</span></b></p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><select class="orderExpenseCategory" style="flex:1;min-width:135px"><option>Decoration</option><option>Travel</option><option>Labour</option><option>Sound</option><option>Catering</option><option>Photography</option><option>Material</option><option>Other</option></select><input class="orderExpenseAmount" type="number" min="1" step="0.01" placeholder="Amount ₹" style="flex:1;min-width:110px"></div><input class="orderExpenseDate" type="date" style="width:100%;margin-top:8px"><input class="orderExpenseNote" type="text" placeholder="Expense note (optional)" style="width:100%;margin-top:8px"><button type="button" class="addOrderExpense">➕ Add Expense</button><button type="button" class="orderExpensePdf">📄 Expense / Profit PDF</button></div></div><button type="button" class="cancelBooking btn-secondary">❌ Cancel Booking</button><button type="button" class="deleteBooking btn-danger">🗑️ Delete Booking</button>`;
         const select=card.querySelector(".status");select.value=status;
+        const quoteResponseEl=card.querySelector(".quotationResponseStatus");
+        if(quoteResponseEl && item.data["Quotation Response"]) quoteResponseEl.textContent="Customer quotation response: "+item.data["Quotation Response"]+(item.data["Quotation Response Note"]?" — "+item.data["Quotation Response Note"]:"");
         const renderOrderExpenses=()=>{
           const expenses=Array.isArray(item.data["Expenses"])?item.data["Expenses"]:[];
           const totalExpenses=expenses.reduce((sum,x)=>sum+Number(x.amount||0),0);
@@ -1029,6 +1057,14 @@ async function loadBookings(setupLiveListener=true){
           }catch(error){alert("Quotation save झाले नाही: "+error.message);}
         };
 
+        card.querySelector(".whatsappConfirm").onclick=()=>{
+          const cleanPhone=String(phone||"").replace(/\D/g,"");
+          if(!/^\d{10}$/.test(cleanPhone)){alert("Customer mobile number 10 digits असावा.");return;}
+          const currentStatus=item.data["Booking Status"]||item.data.Status||"Pending";
+          if(currentStatus!=="Confirmed"){alert("पहिले Booking Status 'Confirmed' करा. त्यानंतर Confirmation पाठवा.");return;}
+          const message=`नमस्कार ${name},\n\nMagic Events & Decorators कडून आपल्या ${event} बुकिंगची पुष्टी.\nBooking ID: ${item.id}\nकार्यक्रमाची तारीख: ${date||"-"}\nठिकाण: ${location||"-"}\nBooking Status: ${currentStatus}\n\nधन्यवाद!\nMagic Events & Decorators`;
+          window.open("https://wa.me/91"+cleanPhone+"?text="+encodeURIComponent(message),"_blank");
+        };
         card.querySelector(".editAmount").onclick=async()=>{const input=prompt("Enter Total Amount",total);if(input===null)return;const amount=Number(input);if(!Number.isFinite(amount)||amount<advance){alert("Total must be a valid amount and cannot be less than paid amount.");return;}try{await item.ref.update({"Total Amount":amount,"Remaining Amount":amount-advance});alert("Total amount updated!");loadBookings();}catch(e){alert(e.message);}};
         card.querySelector(".editAdvance").onclick=async()=>{const input=prompt("Enter Paid/Advance Amount",advance);if(input===null)return;const amount=Number(input);if(!Number.isFinite(amount)||amount<0||amount>total){alert("Invalid paid amount.");return;}try{await item.ref.update({"Advance Amount":amount,"Remaining Amount":total-amount});alert("Paid amount updated!");loadBookings();}catch(e){alert(e.message);}};
         card.querySelector(".editDetails").onclick=async()=>{const newName=prompt("Enter Customer Name",name);if(newName===null)return;const newPhone=prompt("Enter Mobile Number",phone);if(newPhone===null)return;const newEvent=prompt("Enter Event Type",event);if(newEvent===null)return;const newLocation=prompt("Enter Event Location",location);if(newLocation===null)return;try{await item.ref.update({"Customer name":newName,"Customer phone":newPhone,"Event type":newEvent,"Event Address":newLocation});alert("Booking details updated successfully!");loadBookings();}catch(e){alert(e.message);}};
@@ -1121,6 +1157,18 @@ async function loadBookings(setupLiveListener=true){
   }catch(error){list.innerHTML="Error loading bookings: "+esc(error.message);cancelledList.innerHTML="";bookingCache=[];}
   // Refresh payment cards after booking cache is ready.
   loadPendingPayments();
+}
+
+async function loadAdminFeedback(){
+  const area=document.getElementById("adminFeedbackList"); if(!area)return;
+  area.textContent="Loading feedback...";
+  try{
+    const snap=await db.collection("Feedback").get();
+    const rows=snap.docs.map(doc=>({id:doc.id,...doc.data()}));
+    rows.sort((a,b)=>{const t=x=>x.createdAt&&x.createdAt.toMillis?x.createdAt.toMillis():0;return t(b)-t(a);});
+    if(!rows.length){area.innerHTML="<p>No customer feedback yet.</p>";return;}
+    area.innerHTML=rows.map(x=>`<div class="card" style="margin:8px 0"><b>${esc(x.customerName||"Customer")}</b> · ${"★".repeat(Math.max(0,Math.min(5,Number(x.rating)||0)))}<p>${esc(x.review||"")}</p><small>${esc(x.customerPhone||"")} · ${esc(x.status||"New")}</small></div>`).join("");
+  }catch(error){area.textContent="Could not load feedback: "+error.message;}
 }
 
 async function loadPendingPayments(){
