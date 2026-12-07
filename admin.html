@@ -1240,10 +1240,42 @@ function renderCustomerCRM(){
     return `<div class="card" style="margin:8px 0;padding:12px">
       <div style="display:flex;gap:10px;align-items:center"><b style="min-width:28px">${index+1}.</b><div><b>👤 ${name}</b><br><span>📱 ${phone}</span></div></div>
       <button type="button" style="margin-top:10px;width:100%" onclick="openCustomerDetails('${uid}')">👁️ ग्राहकाची पूर्ण माहिती पाहा</button>
+      <button type="button" style="margin-top:8px;width:100%;background:#b42318;color:#fff;border:0;border-radius:10px;padding:12px;font-weight:700" onclick="deleteCustomerCompletely('${uid}')">🗑️ Delete Customer + सर्व History</button>
       <div id="customerDetails_${uid}" class="small" style="display:none;margin-top:12px;padding:12px;background:#fff7f8;border-radius:10px"></div>
     </div>`;
   }).join("");
 }
+async function deleteCustomerCompletely(uid){
+  const customer=customerCRMCache.find(x=>x.id===uid);
+  if(!customer){alert("Customer सापडला नाही. आधी Refresh Customer Data करा.");return;}
+  const name=String(customer.name||"नाव उपलब्ध नाही");
+  const phone=String(customer.phone||"मोबाईल उपलब्ध नाही");
+  const warning="Customer Data, या UID शी जोडलेल्या सर्व Bookings, त्या Bookings मधील Payment History आणि Pending Payment submissions कायमचे Delete होतील. ही कृती परत करता येणार नाही.";
+  if(!window.confirm("⚠️ CUSTOMER PERMANENT DELETE\n\nनाव: "+name+"\nमोबाईल: "+phone+"\n\n"+warning+"\n\nखात्री आहे का?"))return;
+  const secondConfirm=window.prompt("चुकून Delete होऊ नये म्हणून खाली DELETE असे टाइप करा:");
+  if(secondConfirm!=="DELETE"){alert("Delete रद्द केले.");return;}
+  try{
+    const [bookingSnap,paymentSnap]=await Promise.all([
+      db.collection("Bookings").where("Customer UID","==",uid).get(),
+      db.collection("PendingPayments").where("customerUid","==",uid).get()
+    ]);
+    const refs=[...bookingSnap.docs.map(d=>d.ref),...paymentSnap.docs.map(d=>d.ref),db.collection("Customers").doc(uid)];
+    // Firestore batch limit is 500 writes; use smaller batches for reliability.
+    for(let i=0;i<refs.length;i+=400){
+      const batch=db.batch();
+      refs.slice(i,i+400).forEach(ref=>batch.delete(ref));
+      await batch.commit();
+    }
+    customerCRMCache=customerCRMCache.filter(x=>x.id!==uid);
+    renderCustomerCRM();
+    await Promise.all([loadBookings(),loadPendingPayments()]);
+    alert("Customer कायमचा Delete झाला.\nBookings: "+bookingSnap.size+"\nPending Payments: "+paymentSnap.size+"\nCustomer record: 1\nBooking मधील Payment History सुद्धा त्या Booking सोबत Delete झाली.");
+  }catch(error){
+    alert("Customer Delete पूर्ण झाले नाही. Firebase Rules मध्ये Customers, Bookings आणि PendingPayments साठी Admin delete permission तपासा.\n\nError: "+error.message);
+    try{await loadCustomerCRM();}catch(e){}
+  }
+}
+
 async function openCustomerDetails(uid){
   const box=document.getElementById("customerDetails_"+uid);if(!box)return;
   if(box.style.display==="block"){box.style.display="none";return;}
