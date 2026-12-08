@@ -147,11 +147,17 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
 <header><h2>✨ MAGIC EVENTS ADMIN</h2><p>Booking Management</p></header>
 <div class="container">
   <div class="card" id="loginBox">
-    <h3>Admin Login</h3><input id="email" type="email" placeholder="Admin Email" autocomplete="username">
+    <h3>Owner / Staff Login</h3><p class="small">Owner किंवा अधिकृत Staff Email आणि Password वापरा.</p><input id="email" type="email" placeholder="Admin / Staff Email" autocomplete="username">
     <input id="password" type="password" placeholder="Password" autocomplete="current-password">
     <button onclick="login()">Login</button><p id="loginMsg"></p>
   </div>
   <div id="dashboard">
+    <div class="card" id="adminIdentityCard" style="margin:10px 0;padding:12px;background:#fff7f8;border:1px solid #e6cbd8">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div><b id="adminIdentityName">Admin</b><div class="small" id="adminIdentityEmail"></div></div>
+        <span id="adminRoleBadge" style="display:inline-block;padding:7px 12px;border-radius:20px;background:#7d365a;color:#fff;font-weight:700">Checking access…</span>
+      </div>
+    </div>
     <div class="card" id="businessQuickSummary" style="margin:12px 0;background:#fff7e8;border:1px solid #e5c46a">
       <h2>📈 Business Dashboard</h2>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
@@ -318,6 +324,19 @@ const CLOUDINARY_CLOUD_NAME="wyldftgo";
 const CLOUDINARY_UPLOAD_PRESET="magic_events_gallery";
 let bookingCache=[];
 let bookingListener=null;
+let currentAdminRole=null;
+let currentAdminProfile=null;
+let adminAccessCheckInProgress=false;
+function isOwnerAdmin(){return currentAdminRole==="owner";}
+function isStaffAdmin(){return currentAdminRole==="staff";}
+function updateRoleUI(user,profile){
+  const badge=document.getElementById("adminRoleBadge");
+  const name=document.getElementById("adminIdentityName");
+  const email=document.getElementById("adminIdentityEmail");
+  if(name)name.textContent=(profile&&profile.name)||(isOwnerAdmin()?"Owner":"Staff");
+  if(email)email.textContent=(user&&user.email)||"";
+  if(badge){badge.textContent=isOwnerAdmin()?"👑 OWNER":"👤 STAFF";badge.style.background=isOwnerAdmin()?"#7d365a":"#526477";}
+}
 
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
 function money(value){return Number(value||0).toLocaleString("en-IN");}
@@ -361,11 +380,48 @@ async function login(){
     if(btn)btn.disabled=false;
   }
 }
-function logout(){auth.signOut().catch(error=>alert("Logout failed: "+(error.message||error)));}
-auth.onAuthStateChanged(user=>{
-  document.getElementById("loginBox").style.display=user?"none":"block";
-  document.getElementById("dashboard").style.display=user?"block":"none"; if(user){loadAdminGalleryItems();loadCustomerCRM();}
-  if(user){showDashboard();loadAdminFeedback();}
+function logout(){currentAdminRole=null;currentAdminProfile=null;auth.signOut().catch(error=>alert("Logout failed: "+(error.message||error)));}
+auth.onAuthStateChanged(async user=>{
+  const loginBox=document.getElementById("loginBox");
+  const dashboard=document.getElementById("dashboard");
+  const msg=document.getElementById("loginMsg");
+  if(!user){
+    currentAdminRole=null;currentAdminProfile=null;
+    if(loginBox)loginBox.style.display="block";
+    if(dashboard)dashboard.style.display="none";
+    return;
+  }
+  if(adminAccessCheckInProgress)return;
+  adminAccessCheckInProgress=true;
+  if(loginBox)loginBox.style.display="none";
+  if(dashboard)dashboard.style.display="none";
+  if(msg)msg.textContent="Account permissions तपासत आहे...";
+  try{
+    const adminDoc=await db.collection("AdminUsers").doc(user.uid).get();
+    if(!adminDoc.exists)throw new Error("या Login साठी AdminUsers मध्ये नोंद नाही.");
+    const profile=adminDoc.data()||{};
+    const role=String(profile.role||"").toLowerCase();
+    const active=profile.active===true;
+    const savedEmail=String(profile.email||"").trim().toLowerCase();
+    const authEmail=String(user.email||"").trim().toLowerCase();
+    if(!active)throw new Error("हे Admin account सध्या बंद (inactive) आहे.");
+    if(savedEmail!==authEmail)throw new Error("AdminUsers मधील Email आणि Login Email जुळत नाही.");
+    if(role!=="owner"&&role!=="staff")throw new Error("Role फक्त owner किंवा staff असणे आवश्यक आहे.");
+    currentAdminRole=role;currentAdminProfile=profile;
+    if(loginBox)loginBox.style.display="none";
+    if(dashboard)dashboard.style.display="block";
+    updateRoleUI(user,profile);
+    showDashboard();
+    loadCustomerCRM();
+  }catch(error){
+    currentAdminRole=null;currentAdminProfile=null;
+    if(dashboard)dashboard.style.display="none";
+    if(loginBox)loginBox.style.display="block";
+    const message="Access denied: "+(error.message||error);
+    if(msg)msg.textContent=message;
+    alert(message+"\n\nFirebase Firestore मधील AdminUsers document तपासा. Document ID हा Firebase Authentication UID असावा; email, role आणि active योग्य असावेत.");
+    await auth.signOut();
+  }finally{adminAccessCheckInProgress=false;}
 },error=>{
   const msg=document.getElementById("loginMsg");
   if(msg)msg.textContent="Firebase Auth Error: "+(error.code||"")+" "+(error.message||"");
@@ -1240,12 +1296,13 @@ function renderCustomerCRM(){
     return `<div class="card" style="margin:8px 0;padding:12px">
       <div style="display:flex;gap:10px;align-items:center"><b style="min-width:28px">${index+1}.</b><div><b>👤 ${name}</b><br><span>📱 ${phone}</span></div></div>
       <button type="button" style="margin-top:10px;width:100%" onclick="openCustomerDetails('${uid}')">👁️ ग्राहकाची पूर्ण माहिती पाहा</button>
-      <button type="button" style="margin-top:8px;width:100%;background:#b42318;color:#fff;border:0;border-radius:10px;padding:12px;font-weight:700" onclick="deleteCustomerCompletely('${uid}')">🗑️ Delete Customer + सर्व History</button>
+      ${isOwnerAdmin()?`<button type="button" style="margin-top:8px;width:100%;background:#b42318;color:#fff;border:0;border-radius:10px;padding:12px;font-weight:700" onclick="deleteCustomerCompletely('${uid}')">🗑️ Delete Customer + सर्व History</button>`:""}
       <div id="customerDetails_${uid}" class="small" style="display:none;margin-top:12px;padding:12px;background:#fff7f8;border-radius:10px"></div>
     </div>`;
   }).join("");
 }
 async function deleteCustomerCompletely(uid){
+  if(!isOwnerAdmin()){alert("Customer Delete करण्याचा अधिकार फक्त Owner कडे आहे.");return;}
   const customer=customerCRMCache.find(x=>x.id===uid);
   if(!customer){alert("Customer सापडला नाही. आधी Refresh Customer Data करा.");return;}
   const name=String(customer.name||"नाव उपलब्ध नाही");
@@ -1392,4 +1449,4 @@ async function rejectPayment(paymentId){
 }
 </script>
 </body>
-</html>
+          </html>
