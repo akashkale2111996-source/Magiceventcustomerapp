@@ -147,7 +147,7 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
 <header><h2>✨ MAGIC EVENTS ADMIN</h2><p>Booking Management</p></header>
 <div class="container">
   <div class="card" id="loginBox">
-    <h3>Owner / Staff Login</h3><p class="small">Owner किंवा अधिकृत Staff Email आणि Password वापरा.</p><input id="email" type="email" placeholder="Admin / Staff Email" autocomplete="username">
+    <h3>Admin Login</h3><p class="small">Admin, Admin One किंवा Admin Two Email आणि Password वापरा.</p><input id="email" type="email" placeholder="Admin Email" autocomplete="username">
     <input id="password" type="password" placeholder="Password" autocomplete="current-password">
     <button onclick="login()">Login</button><p id="loginMsg"></p>
   </div>
@@ -328,14 +328,17 @@ let currentAdminRole=null;
 let currentAdminProfile=null;
 let adminAccessCheckInProgress=false;
 function isOwnerAdmin(){return currentAdminRole==="owner";}
-function isStaffAdmin(){return currentAdminRole==="staff";}
+function isAdminOne(){return currentAdminRole==="admin1";}
+function isAdminTwo(){return currentAdminRole==="admin2";}
+function isStaffAdmin(){return isAdminOne()||isAdminTwo()||currentAdminRole==="staff";}
+function adminRoleLabel(){return isOwnerAdmin()?"ADMIN":isAdminOne()?"ADMIN ONE":isAdminTwo()?"ADMIN TWO":"ADMIN ONE";}
 function updateRoleUI(user,profile){
   const badge=document.getElementById("adminRoleBadge");
   const name=document.getElementById("adminIdentityName");
   const email=document.getElementById("adminIdentityEmail");
-  if(name)name.textContent=(profile&&profile.name)||(isOwnerAdmin()?"Owner":"Staff");
+  if(name)name.textContent=(profile&&profile.name)||adminRoleLabel();
   if(email)email.textContent=(user&&user.email)||"";
-  if(badge){badge.textContent=isOwnerAdmin()?"👑 OWNER":"👤 STAFF";badge.style.background=isOwnerAdmin()?"#7d365a":"#526477";}
+  if(badge){badge.textContent=isOwnerAdmin()?"👑 ADMIN":"👤 "+adminRoleLabel();badge.style.background=isOwnerAdmin()?"#7d365a":"#526477";}
 }
 
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
@@ -406,7 +409,7 @@ auth.onAuthStateChanged(async user=>{
     const authEmail=String(user.email||"").trim().toLowerCase();
     if(!active)throw new Error("हे Admin account सध्या बंद (inactive) आहे.");
     if(savedEmail!==authEmail)throw new Error("AdminUsers मधील Email आणि Login Email जुळत नाही.");
-    if(role!=="owner"&&role!=="staff")throw new Error("Role फक्त owner किंवा staff असणे आवश्यक आहे.");
+    if(!["owner","admin1","admin2","staff"].includes(role))throw new Error("Role owner, admin1 किंवा admin2 असणे आवश्यक आहे.");
     currentAdminRole=role;currentAdminProfile=profile;
     if(loginBox)loginBox.style.display="none";
     if(dashboard)dashboard.style.display="block";
@@ -1302,7 +1305,7 @@ function renderCustomerCRM(){
   }).join("");
 }
 async function deleteCustomerCompletely(uid){
-  if(!isOwnerAdmin()){alert("Customer Delete करण्याचा अधिकार फक्त Owner कडे आहे.");return;}
+  if(!isOwnerAdmin()){alert("Customer Delete करण्याचा अधिकार फक्त Main Admin कडे आहे.");return;}
   const customer=customerCRMCache.find(x=>x.id===uid);
   if(!customer){alert("Customer सापडला नाही. आधी Refresh Customer Data करा.");return;}
   const name=String(customer.name||"नाव उपलब्ध नाही");
@@ -1449,4 +1452,4 @@ async function rejectPayment(paymentId){
 }
 </script>
 </body>
-          </html>
+</html>
