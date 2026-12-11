@@ -1095,8 +1095,25 @@ async function acceptOrder(bookingId){
         "Denied By Admin UIDs":firebase.firestore.FieldValue.delete()
       });
     });
-    alert(isOwnerAdmin()?"Order Main Admin ने Accept केली. ती फक्त Main Admin च्या Panel मध्ये राहील.":"Order Accept झाली! ती तुमच्या आणि Main Admin च्या Panel मध्ये दिसेल.");
-    await loadBookings();
+    // Assign any payment requests already submitted for this booking to the admin who accepted it.
+    // Support both the current linkedBookingId field and the older bookingId field.
+    const [linkedPayments,legacyPayments]=await Promise.all([
+      db.collection("PendingPayments").where("linkedBookingId","==",bookingId).where("status","==","Pending").get(),
+      db.collection("PendingPayments").where("bookingId","==",bookingId).where("status","==","Pending").get()
+    ]);
+    const paymentDocs=new Map();
+    linkedPayments.docs.concat(legacyPayments.docs).forEach(doc=>paymentDocs.set(doc.id,doc));
+    for(const paymentDoc of paymentDocs.values()){
+      await paymentDoc.ref.update({
+        assignedAdminUid:user.uid,
+        assignedAdminName:adminName,
+        assignedAdminRole:currentAdminRole,
+        linkedBookingId:bookingId,
+        assignedAt:firebase.firestore.FieldValue.serverTimestamp()
+      });
+    }
+    alert(isOwnerAdmin()?"Order Main Admin ने Accept केली. ती फक्त Main Admin च्या Panel मध्ये राहील.":"Order Accept झाली! संबंधित Pending Payments सुद्धा तुमच्याकडे Assign झाले.");
+    await Promise.all([loadBookings(),loadPendingPayments()]);
   }catch(error){alert(error.message||"Order Accept करता आली नाही.");}
 }
 
@@ -1559,4 +1576,4 @@ async function rejectPayment(paymentId){
 }
 </script>
 </body>
-</html>
+        </html>
