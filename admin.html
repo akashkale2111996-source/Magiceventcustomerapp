@@ -147,7 +147,7 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
 <header><h2>✨ MAGIC EVENTS ADMIN</h2><p>Booking Management</p></header>
 <div class="container">
   <div class="card" id="loginBox">
-    <h3>Admin Login</h3><p class="small">Admin, Admin One किंवा Admin Two Email आणि Password वापरा.</p><input id="email" type="email" placeholder="Admin Email" autocomplete="username">
+    <h3>Admin Login</h3><p class="small">Main Admin, Admin One किंवा Admin Two Email आणि Password वापरा. Firestore AdminUsers मध्ये role: owner / admin1 / admin2 असावा.</p><input id="email" type="email" placeholder="Admin Email" autocomplete="username">
     <input id="password" type="password" placeholder="Password" autocomplete="current-password">
     <button onclick="login()">Login</button><p id="loginMsg"></p>
   </div>
@@ -157,6 +157,11 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
         <div><b id="adminIdentityName">Admin</b><div class="small" id="adminIdentityEmail"></div></div>
         <span id="adminRoleBadge" style="display:inline-block;padding:7px 12px;border-radius:20px;background:#7d365a;color:#fff;font-weight:700">Checking access…</span>
       </div>
+    </div>
+    <div class="card" id="newOrderNoticeCard" style="display:none;border:2px solid #d6a64b;background:#fff8e8">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:4px 0">🔔 नवीन Orders</h3><b id="newOrderNoticeCount">0</b></div>
+      <p class="small">नवीन आलेल्या Orders Accept किंवा Deny करा. Accept केल्यानंतर ती Order फक्त तुमच्या खात्यात दिसेल.</p>
+      <div id="newOrderRequests"></div>
     </div>
     <div class="card" id="businessQuickSummary" style="margin:12px 0;background:#fff7e8;border:1px solid #e5c46a">
       <h2>📈 Business Dashboard</h2>
@@ -210,6 +215,7 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
         🔔
         <span id="upcomingBellCount" style="position:absolute;top:-4px;right:-4px;min-width:21px;height:21px;padding:0 5px;border-radius:20px;background:#d93025;color:white;font-size:12px;font-weight:bold;display:flex;align-items:center;justify-content:center;border:2px solid white">0</span>
       </button>
+      <button type="button" onclick="scrollToNewOrders()" aria-label="New order notifications" style="position:relative;border:0;border-radius:50%;width:42px;height:42px;background:#b42318;color:white;font-size:21px;box-shadow:0 3px 10px #0003;display:flex;align-items:center;justify-content:center;margin-left:7px">🔔<span id="newOrderBellCount" style="position:absolute;top:-4px;right:-4px;min-width:21px;height:21px;padding:0 5px;border-radius:20px;background:#d6a64b;color:#39252f;font-size:12px;font-weight:bold;display:flex;align-items:center;justify-content:center;border:2px solid white">0</span></button>
     </div>
     <div id="upcomingNotificationsPanel" class="card" style="display:none">
       <h2>🔔 Upcoming Events</h2>
@@ -330,7 +336,8 @@ let adminAccessCheckInProgress=false;
 function isOwnerAdmin(){return currentAdminRole==="owner";}
 function isAdminOne(){return currentAdminRole==="admin1";}
 function isAdminTwo(){return currentAdminRole==="admin2";}
-function isStaffAdmin(){return isAdminOne()||isAdminTwo()||currentAdminRole==="staff";}
+function isStaffAdmin(){return isAdminOne()||isAdminTwo();}
+function isSubAdmin(){return isAdminOne()||isAdminTwo();}
 function adminRoleLabel(){return isOwnerAdmin()?"ADMIN":isAdminOne()?"ADMIN ONE":isAdminTwo()?"ADMIN TWO":"ADMIN ONE";}
 function updateRoleUI(user,profile){
   const badge=document.getElementById("adminRoleBadge");
@@ -409,7 +416,7 @@ auth.onAuthStateChanged(async user=>{
     const authEmail=String(user.email||"").trim().toLowerCase();
     if(!active)throw new Error("हे Admin account सध्या बंद (inactive) आहे.");
     if(savedEmail!==authEmail)throw new Error("AdminUsers मधील Email आणि Login Email जुळत नाही.");
-    if(!["owner","admin1","admin2","staff"].includes(role))throw new Error("Role owner, admin1 किंवा admin2 असणे आवश्यक आहे.");
+    if(!["owner","admin1","admin2"].includes(role))throw new Error("Role owner, admin1 किंवा admin2 असणे आवश्यक आहे. जुना staff role बदलून admin1 किंवा admin2 करा.");
     currentAdminRole=role;currentAdminProfile=profile;
     if(loginBox)loginBox.style.display="none";
     if(dashboard)dashboard.style.display="block";
@@ -1029,8 +1036,45 @@ function isAssignedToCurrentAdmin(data){
   return !!auth.currentUser && String(data["Assigned Admin UID"]||"")===String(auth.currentUser.uid);
 }
 function isUnassignedOrder(data){return !String(data["Assigned Admin UID"]||"").trim();}
+function scrollToNewOrders(){
+  const card=document.getElementById("newOrderNoticeCard");
+  if(card){card.style.display="block";card.scrollIntoView({behavior:"smooth",block:"center"});}
+}
+function wasDeniedByCurrentAdmin(data){
+  const denied=Array.isArray(data["Denied By Admin UIDs"])?data["Denied By Admin UIDs"]:[];
+  return !!auth.currentUser && denied.includes(auth.currentUser.uid);
+}
+function isAvailableForCurrentAdmin(data){return isUnassignedOrder(data)&&!wasDeniedByCurrentAdmin(data);}
+async function denyOrder(bookingId){
+  if(!auth.currentUser||!(["owner","admin1","admin2"].includes(currentAdminRole))){alert("फक्त Main Admin, Admin One किंवा Admin Two Order Deny करू शकतात.");return;}
+  if(!confirm("ही Order तुम्हाला नाकारायची आहे का? ती दुसऱ्या Admin ला उपलब्ध होईल."))return;
+  try{
+    const ref=db.collection("Bookings").doc(bookingId);
+    await db.runTransaction(async tx=>{
+      const snap=await tx.get(ref);if(!snap.exists)throw new Error("Order उपलब्ध नाही.");
+      const data=snap.data()||{};if(!isUnassignedOrder(data))throw new Error("ही Order दुसऱ्या Admin ने आधीच Accept केली आहे.");
+      const denied=Array.isArray(data["Denied By Admin UIDs"])?data["Denied By Admin UIDs"]:[];
+      if(!denied.includes(auth.currentUser.uid))denied.push(auth.currentUser.uid);
+      tx.update(ref,{"Denied By Admin UIDs":denied,"Last Denied By UID":auth.currentUser.uid,"Last Denied At":firebase.firestore.FieldValue.serverTimestamp()});
+    });
+    alert("Order Deny झाली. ती दुसऱ्या Admin ला दिसेल.");await loadBookings();
+  }catch(e){alert(e.message||"Order Deny करता आली नाही.");}
+}
+function renderNewOrderRequests(rows){
+  const card=document.getElementById("newOrderNoticeCard"),box=document.getElementById("newOrderRequests"),count=document.getElementById("newOrderNoticeCount");
+  if(!card||!box||!count)return;
+  if(!auth.currentUser||!(isOwnerAdmin()||isSubAdmin())){card.style.display="none";return;}
+  count.textContent=String(rows.length);card.style.display=rows.length?"block":"none";
+  const bellCount=document.getElementById("newOrderBellCount");if(bellCount)bellCount.textContent=String(rows.length);
+  box.innerHTML=rows.length?rows.map(x=>{
+    const b=x.data||{};
+    return `<div class="card" style="margin:8px 0;border:1px solid #e5c46a;padding:10px"><b>👤 ${esc(bookingName(b))}</b><p>📱 ${esc(bookingPhone(b)||"-")} · 🎉 ${esc(bookingEvent(b)||"-")}</p><p>📅 ${esc(b["Event Date"]||b.date||"-")}</p><button type="button" class="btn-success" onclick="acceptOrder('${esc(x.id)}')">✅ Accept</button><button type="button" class="btn-danger" onclick="denyOrder('${esc(x.id)}')">❌ Deny</button></div>`;
+  }).join(""):"";
+  if(rows.length&&!window.__newOrderPopupShown){window.__newOrderPopupShown=true; if(document.visibilityState==="visible") alert("🔔 नवीन Order आली आहे. वरच्या New Orders विभागात Accept किंवा Deny करा.");}
+  if(!rows.length)window.__newOrderPopupShown=false;
+}
 async function acceptOrder(bookingId){
-  if(!isAdminOne()&&!isAdminTwo()){alert("फक्त Admin One किंवा Admin Two Order Accept करू शकतात.");return;}
+  if(!auth.currentUser||!(isOwnerAdmin()||isAdminOne()||isAdminTwo())){alert("फक्त Main Admin, Admin One किंवा Admin Two Order Accept करू शकतात.");return;}
   const user=auth.currentUser;
   if(!user){alert("कृपया पुन्हा Login करा.");return;}
   const adminName=(currentAdminProfile&&currentAdminProfile.name)||adminRoleLabel();
@@ -1047,10 +1091,11 @@ async function acceptOrder(bookingId){
         "Assigned Admin Name":adminName,
         "Assigned Admin Role":currentAdminRole,
         "Assignment Status":"Accepted",
-        "Accepted At":firebase.firestore.FieldValue.serverTimestamp()
+        "Accepted At":firebase.firestore.FieldValue.serverTimestamp(),
+        "Denied By Admin UIDs":firebase.firestore.FieldValue.delete()
       });
     });
-    alert("Order Accept झाली! आता ती तुमच्या Orders मध्ये आणि Main Admin च्या Panel मध्ये दिसेल.");
+    alert(isOwnerAdmin()?"Order Main Admin ने Accept केली. ती फक्त Main Admin च्या Panel मध्ये राहील.":"Order Accept झाली! ती तुमच्या आणि Main Admin च्या Panel मध्ये दिसेल.");
     await loadBookings();
   }catch(error){alert(error.message||"Order Accept करता आली नाही.");}
 }
@@ -1060,8 +1105,10 @@ async function loadBookings(setupLiveListener=true){
   try{
     const snapshot=await db.collection("Bookings").get();
     const allBookingRows=snapshot.docs.map(doc=>({id:doc.id,ref:doc.ref,data:doc.data()}));
-    // Main Admin sees every order. Admin One/Two see unassigned requests and only their own accepted orders.
-    bookingCache=isOwnerAdmin()?allBookingRows:allBookingRows.filter(x=>isUnassignedOrder(x.data)||isAssignedToCurrentAdmin(x.data));
+    // Main Admin sees all orders. Admin One/Two see only their accepted orders; all three see unassigned requests in the Accept/Deny notification area.
+    const availableRequests=allBookingRows.filter(x=>isAvailableForCurrentAdmin(x.data));
+    renderNewOrderRequests(availableRequests);
+    bookingCache=isOwnerAdmin()?allBookingRows:allBookingRows.filter(x=>isAssignedToCurrentAdmin(x.data));
     const dashTotal=document.getElementById("dashTotalBookings");
     if(dashTotal){
       const rows=bookingCache.map(x=>x.data);
@@ -1089,12 +1136,9 @@ async function loadBookings(setupLiveListener=true){
         const b=item.data,name=bookingName(b),phone=bookingPhone(b),event=bookingEvent(b),date=b["Event Date"]||b.date||"",location=b["Event Address"]||b.location||"",total=Number(b["Total Amount"]||0),advance=Number(b["Advance Amount"]||0),remaining=Number(b["Remaining Amount"]??(total-advance)),status=b["Booking Status"]||b.Status||"Pending";
         const card=document.createElement("div");card.className="card";card.dataset.search=[name,phone,event].join(" ").toLowerCase();
         const assignedUid=String(b["Assigned Admin UID"]||"");
-        const assignmentInfo=assignedUid?`<p style="padding:8px;background:#e8f5e9;border-radius:8px"><b>✅ Accepted by:</b> ${esc(b["Assigned Admin Name"]||"Admin")} ${isOwnerAdmin()?"":"(तुमची Order)"}</p>`:`<p style="padding:8px;background:#fff3cd;border-radius:8px"><b>🕒 New Request — अजून Accept झालेली नाही</b></p>`;
-        const acceptButton=(!isOwnerAdmin()&&!assignedUid)?`<button type="button" class="acceptOrderBtn" style="background:#287c45">✅ Accept This Order</button>`:"";
-        card.innerHTML=`<h3>👤 ${esc(name)}</h3>${assignmentInfo}${acceptButton}<p>📱 ${esc(phone)}</p><p>🎉 Event: ${esc(event)}</p><p>📅 Date: ${esc(date)}</p><p>📍 Location: ${esc(location)}</p><p>💰 Total: ₹${money(total)}</p><p>💵 Advance/Paid: ₹${money(advance)}</p><p>🧾 Remaining: ₹${money(remaining)}</p><label>Booking Status</label><select class="status"><option>Pending</option><option>Confirmed</option><option>Decoration Started</option><option>Event Completed</option><option>Completed</option><option>Cancelled</option></select><button class="updateStatus">Update Status</button><button type="button" class="sendQuotation">🧾 Create / Send Digital Quotation</button><button type="button" class="whatsappConfirm" style="background:#25D366;color:#fff">📲 WhatsApp Booking Confirmation</button><p class="quotationResponseStatus" style="font-size:13px;color:#7d365a"></p><button class="editAmount">Edit Total Amount</button><button class="editAdvance">Edit Advance/Paid Amount</button><button class="editDetails">Edit Booking Details</button><button class="addPayment">➕ Add Payment</button><button class="paymentHistory">Payment History</button><button type="button" class="paymentReminder" style="background:#25D366;color:#fff">📲 WhatsApp Payment Reminder</button><div class="bookingExpenses" style="margin-top:10px;padding:8px;border:1px solid #e6cbd8;border-radius:10px;background:#fff7f8"><button type="button" class="expenseFoldToggle" aria-expanded="false">🧾 Order Expenses (<span class="expenseCount">0</span>) · ₹<span class="expenseFoldTotal">0</span>　＋</button><div class="expenseDetails" hidden><div class="expenseItems"></div><p><b>Total Expenses: ₹<span class="expenseTotal">0</span></b></p><p><b>Customer Paid: ₹<span class="customerPaid">0</span></b></p><p><b>Net After Expenses: ₹<span class="orderProfit">0</span></b></p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><select class="orderExpenseCategory" style="flex:1;min-width:135px"><option>Decoration</option><option>Travel</option><option>Labour</option><option>Sound</option><option>Catering</option><option>Photography</option><option>Material</option><option>Other</option></select><input class="orderExpenseAmount" type="number" min="1" step="0.01" placeholder="Amount ₹" style="flex:1;min-width:110px"></div><input class="orderExpenseDate" type="date" style="width:100%;margin-top:8px"><input class="orderExpenseNote" type="text" placeholder="Expense note (optional)" style="width:100%;margin-top:8px"><button type="button" class="addOrderExpense">➕ Add Expense</button><button type="button" class="orderExpensePdf">📄 Expense / Profit PDF</button></div></div><button type="button" class="cancelBooking btn-secondary">❌ Cancel Booking</button><button type="button" class="deleteBooking btn-danger">🗑️ Delete Booking</button>`;
+        const assignmentInfo=assignedUid?`<p style="padding:8px;background:#e8f5e9;border-radius:8px"><b>✅ Accepted by:</b> ${esc(b["Assigned Admin Name"]||"Admin")} ${isOwnerAdmin()?"":"(तुमची Order)"}</p>`:"";
+        card.innerHTML=`<h3>👤 ${esc(name)}</h3>${assignmentInfo}<p>📱 ${esc(phone)}</p><p>🎉 Event: ${esc(event)}</p><p>📅 Date: ${esc(date)}</p><p>📍 Location: ${esc(location)}</p><p>💰 Total: ₹${money(total)}</p><p>💵 Advance/Paid: ₹${money(advance)}</p><p>🧾 Remaining: ₹${money(remaining)}</p><label>Booking Status</label><select class="status"><option>Pending</option><option>Confirmed</option><option>Decoration Started</option><option>Event Completed</option><option>Completed</option><option>Cancelled</option></select><button class="updateStatus">Update Status</button><button type="button" class="sendQuotation">🧾 Create / Send Digital Quotation</button><button type="button" class="whatsappConfirm" style="background:#25D366;color:#fff">📲 WhatsApp Booking Confirmation</button><p class="quotationResponseStatus" style="font-size:13px;color:#7d365a"></p><button class="editAmount">Edit Total Amount</button><button class="editAdvance">Edit Advance/Paid Amount</button><button class="editDetails">Edit Booking Details</button><button class="addPayment">➕ Add Payment</button><button class="paymentHistory">Payment History</button><button type="button" class="paymentReminder" style="background:#25D366;color:#fff">📲 WhatsApp Payment Reminder</button><div class="bookingExpenses" style="margin-top:10px;padding:8px;border:1px solid #e6cbd8;border-radius:10px;background:#fff7f8"><button type="button" class="expenseFoldToggle" aria-expanded="false">🧾 Order Expenses (<span class="expenseCount">0</span>) · ₹<span class="expenseFoldTotal">0</span>　＋</button><div class="expenseDetails" hidden><div class="expenseItems"></div><p><b>Total Expenses: ₹<span class="expenseTotal">0</span></b></p><p><b>Customer Paid: ₹<span class="customerPaid">0</span></b></p><p><b>Net After Expenses: ₹<span class="orderProfit">0</span></b></p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><select class="orderExpenseCategory" style="flex:1;min-width:135px"><option>Decoration</option><option>Travel</option><option>Labour</option><option>Sound</option><option>Catering</option><option>Photography</option><option>Material</option><option>Other</option></select><input class="orderExpenseAmount" type="number" min="1" step="0.01" placeholder="Amount ₹" style="flex:1;min-width:110px"></div><input class="orderExpenseDate" type="date" style="width:100%;margin-top:8px"><input class="orderExpenseNote" type="text" placeholder="Expense note (optional)" style="width:100%;margin-top:8px"><button type="button" class="addOrderExpense">➕ Add Expense</button><button type="button" class="orderExpensePdf">📄 Expense / Profit PDF</button></div></div><button type="button" class="cancelBooking btn-secondary">❌ Cancel Booking</button><button type="button" class="deleteBooking btn-danger">🗑️ Delete Booking</button>`;
         const select=card.querySelector(".status");select.value=status;
-        const acceptBtn=card.querySelector(".acceptOrderBtn");
-        if(acceptBtn)acceptBtn.onclick=()=>acceptOrder(item.id);
         const quoteResponseEl=card.querySelector(".quotationResponseStatus");
         if(quoteResponseEl && item.data["Quotation Response"]) quoteResponseEl.textContent="Customer quotation response: "+item.data["Quotation Response"]+(item.data["Quotation Response Note"]?" — "+item.data["Quotation Response Note"]:"");
         const renderOrderExpenses=()=>{
@@ -1416,10 +1460,16 @@ async function loadPendingPayments(){
   const box=document.getElementById("pendingPayments");box.innerHTML="⏳ Loading pending payments...";
   try{
     const snapshot=await db.collection("PendingPayments").where("status","==","Pending").get();
-    document.getElementById("pendingPaymentCount").textContent=snapshot.size;
-    if(snapshot.empty){box.innerHTML="<div class='card'><h3>💰 No Pending Payments</h3></div>";return;}
+    const ownedBookingIds=new Set(bookingCache.map(x=>String(x.id)));
+    const ownedCustomerUids=new Set(bookingCache.map(x=>String((x.data||{})["Customer UID"]||"" )).filter(Boolean));
+    const visiblePayments=snapshot.docs.filter(doc=>{
+      const p=doc.data()||{};
+      return isOwnerAdmin() || (p.linkedBookingId && ownedBookingIds.has(String(p.linkedBookingId))) || (!p.linkedBookingId && p.customerUid && ownedCustomerUids.has(String(p.customerUid)));
+    });
+    document.getElementById("pendingPaymentCount").textContent=visiblePayments.length;
+    if(!visiblePayments.length){box.innerHTML="<div class='card'><h3>💰 No Pending Payments</h3></div>";return;}
     let html="<h2>💰 Pending Payments Approval</h2>";
-    snapshot.forEach(paymentDoc=>{
+    visiblePayments.forEach(paymentDoc=>{
       const p=paymentDoc.data();
       const options=bookingCache.map(item=>{
         const b=item.data;
@@ -1470,13 +1520,14 @@ async function confirmPayment(paymentId){
       if(!freshPayment.exists||freshPayment.data().status!=="Pending")throw new Error("Payment is no longer pending.");
       if(!freshBooking.exists)throw new Error("Selected booking no longer exists.");
       const freshP=freshPayment.data(),data=freshBooking.data(),freshAmount=Number(freshP.amount||0);
+      if(!isOwnerAdmin() && String(data["Assigned Admin UID"]||"")!==String(auth.currentUser.uid))throw new Error("ही Booking तुमच्या Admin account ला assign केलेली नाही.");
       const total=Number(data["Total Amount"]||0),oldAdvance=Number(data["Advance Amount"]||0),newAdvance=oldAdvance+freshAmount;
       if(!Number.isFinite(freshAmount)||freshAmount<=0)throw new Error("Invalid payment amount.");
       if(total>0&&newAdvance>total)throw new Error("Payment exceeds this booking's remaining amount. Edit the booking total or choose the correct booking.");
       const history=Array.isArray(data["Payment History"])?data["Payment History"]:[];
       history.push({amount:freshAmount,date:freshP.date||new Date().toLocaleDateString("en-IN"),method:freshP.method||"-",note:freshP.note||"Customer payment",source:"PendingPaymentApproval",pendingPaymentId:paymentId});
       transaction.update(bookingRef,{"Advance Amount":newAdvance,"Remaining Amount":Math.max(0,total-newAdvance),"Payment History":history});
-      transaction.update(paymentRef,{status:"Confirmed",linkedBookingId:bookingId,linkedBookingName:bookingName(data),confirmedAt:firebase.firestore.FieldValue.serverTimestamp()});
+      transaction.update(paymentRef,{status:"Confirmed",linkedBookingId:bookingId,linkedBookingName:bookingName(data),assignedAdminUid:data["Assigned Admin UID"]||auth.currentUser.uid,assignedAdminName:data["Assigned Admin Name"]||adminRoleLabel(),confirmedByAdminUid:auth.currentUser.uid,confirmedAt:firebase.firestore.FieldValue.serverTimestamp()});
     });
     alert("Payment confirmed and added to the selected booking!");
     await loadBookings();
