@@ -253,6 +253,10 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       <button onclick="generateYearlyReport()">View Yearly Report</button>
       <div id="yearlyReportResult"></div>
     </div>
+    <div class="card" id="adminWisePerformanceCard"><h2>🏆 Admin Wise Performance Report</h2><label for="performanceAdminFilter">Admin Filter</label><select id="performanceAdminFilter"><option value="all">All Admins</option><option value="owner">Main Admin</option><option value="admin1">Admin One</option><option value="admin2">Admin Two</option></select><button type="button" onclick="generateAdminPerformanceReport()">View Performance</button><div id="adminPerformanceResult"></div></div>
+    <div class="card" id="profitExpenseCard"><h2>📉 Profit & Expense Report</h2><p class="small">आधीपासून असलेला Income / Expense Report येथेच वापरला आहे.</p><label for="profitMonth">Select Month</label><input type="month" id="profitMonth"><button type="button" onclick="showProfitReport()">View Profit & Expense</button><div id="profitReportResult"></div></div>
+    <div class="card" id="adminActivityCard"><h2>🧾 Admin Activity Log</h2><button type="button" onclick="loadAdminActivityLog()">Refresh Activity Log</button><div id="adminActivityList"></div></div>
+    <div class="card" id="fullBackupCard"><h2>💾 Full Data Backup & Restore</h2><p class="small">Backup मध्ये सध्या या Admin ला दिसणाऱ्या Bookings, Reviews, Customers आणि device वरील expenses समाविष्ट होतील. Restore फक्त Main Admin करू शकतो.</p><button type="button" onclick="exportAdminBackup()">⬇️ Download Full Backup JSON</button><label for="restoreBackupFile">Restore Backup JSON (Main Admin only)</label><input type="file" id="restoreBackupFile" accept=".json,application/json"><button type="button" onclick="restoreAdminBackup()">♻️ Restore Backup</button><div id="backupRestoreStatus" class="small"></div></div>
     <details class="card" id="customerFeedbackFolder" style="margin-top:22px">
       <summary style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#7d365a;color:#fff;padding:18px;border-radius:16px;font-size:22px;font-weight:700">
         <span>📁 Customer Feedback</span><span aria-hidden="true">＋ / −</span>
@@ -361,7 +365,7 @@ function applyReportAdminFilter(records,filter){
   return records.filter(x=>bookingAdminRole(x.data||x.booking||{})===filter);
 }
 function setupReportAdminFilters(){
-  ["monthlyAdminFilter","pendingAdminFilter","yearlyAdminFilter"].forEach(id=>{
+  ["monthlyAdminFilter","pendingAdminFilter","yearlyAdminFilter","performanceAdminFilter"].forEach(id=>{
     const el=document.getElementById(id);if(!el)return;
     if(isOwnerAdmin()){el.disabled=false;if(!el.value)el.value="all";}
     else{el.value=currentAdminRole||"";el.disabled=true;}
@@ -1134,6 +1138,7 @@ async function acceptOrder(bookingId){
         "Denied By Admin UIDs":firebase.firestore.FieldValue.delete()
       });
     });
+    await writeAdminActivity("Order Accepted",bookingId,{bookingId,adminRole:currentAdminRole});
     // Assign any payment requests already submitted for this booking to the admin who accepted it.
     // Support both the current linkedBookingId field and the older bookingId field.
     const [linkedPayments,legacyPayments]=await Promise.all([
@@ -1215,7 +1220,7 @@ async function loadBookings(setupLiveListener=true){
         const assignedUid=String(b["Assigned Admin UID"]||"");
         const acceptedBy=reportAdminName(bookingAdminRole(b));
         const assignmentInfo=assignedUid?`<p style="padding:8px;background:#e8f5e9;border-radius:8px"><b>✅ Accepted By:</b> ${esc(acceptedBy)} ${isOwnerAdmin()?"":"(तुमची Order)"}</p>`:"";
-        card.innerHTML=`<h3>👤 ${esc(name)}</h3>${assignmentInfo}<p>📱 ${esc(phone)}</p><p>🎉 Event: ${esc(event)}</p><p>📅 Date: ${esc(date)}</p><p>📍 Location: ${esc(location)}</p><p>💰 Total: ₹${money(total)}</p><p>💵 Advance/Paid: ₹${money(advance)}</p><p>🧾 Remaining: ₹${money(remaining)}</p><label>Booking Status</label><select class="status"><option>Pending</option><option>Confirmed</option><option>Decoration Started</option><option>Event Completed</option><option>Completed</option><option>Cancelled</option></select><button class="updateStatus">Update Status</button><button type="button" class="sendQuotation">🧾 Create / Send Digital Quotation</button><button type="button" class="whatsappConfirm" style="background:#25D366;color:#fff">📲 WhatsApp Booking Confirmation</button><p class="quotationResponseStatus" style="font-size:13px;color:#7d365a"></p><button class="editAmount">Edit Total Amount</button><button class="editAdvance">Edit Advance/Paid Amount</button><button class="editDetails">Edit Booking Details</button><button class="addPayment">➕ Add Payment</button><button class="paymentHistory">Payment History</button><button type="button" class="paymentReminder" style="background:#25D366;color:#fff">📲 WhatsApp Payment Reminder</button><div class="bookingExpenses" style="margin-top:10px;padding:8px;border:1px solid #e6cbd8;border-radius:10px;background:#fff7f8"><button type="button" class="expenseFoldToggle" aria-expanded="false">🧾 Order Expenses (<span class="expenseCount">0</span>) · ₹<span class="expenseFoldTotal">0</span>　＋</button><div class="expenseDetails" hidden><div class="expenseItems"></div><p><b>Total Expenses: ₹<span class="expenseTotal">0</span></b></p><p><b>Customer Paid: ₹<span class="customerPaid">0</span></b></p><p><b>Net After Expenses: ₹<span class="orderProfit">0</span></b></p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><select class="orderExpenseCategory" style="flex:1;min-width:135px"><option>Decoration</option><option>Travel</option><option>Labour</option><option>Sound</option><option>Catering</option><option>Photography</option><option>Material</option><option>Other</option></select><input class="orderExpenseAmount" type="number" min="1" step="0.01" placeholder="Amount ₹" style="flex:1;min-width:110px"></div><input class="orderExpenseDate" type="date" style="width:100%;margin-top:8px"><input class="orderExpenseNote" type="text" placeholder="Expense note (optional)" style="width:100%;margin-top:8px"><button type="button" class="addOrderExpense">➕ Add Expense</button><button type="button" class="orderExpensePdf">📄 Expense / Profit PDF</button></div></div><button type="button" class="cancelBooking btn-secondary">❌ Cancel Booking</button><button type="button" class="deleteBooking btn-danger">🗑️ Delete Booking</button>`;
+        card.innerHTML=`<h3>👤 ${esc(name)}</h3>${assignmentInfo}<p>📱 ${esc(phone)}</p><p>🎉 Event: ${esc(event)}</p><p>📅 Date: ${esc(date)}</p><p>📍 Location: ${esc(location)}</p><p>💰 Total: ₹${money(total)}</p><p>💵 Advance/Paid: ₹${money(advance)}</p><p>🧾 Remaining: ₹${money(remaining)}</p><label>Booking Status</label><select class="status"><option>Pending</option><option>Confirmed</option><option>Decoration Started</option><option>Event Completed</option><option>Completed</option><option>Cancelled</option></select><button class="updateStatus">Update Status</button><button type="button" class="sendQuotation">🧾 Create / Send Digital Quotation</button><button type="button" class="invoiceReceipt">🧾 Booking / Payment Receipt PDF</button><button type="button" class="whatsappConfirm" style="background:#25D366;color:#fff">📲 WhatsApp Booking Confirmation</button><p class="quotationResponseStatus" style="font-size:13px;color:#7d365a"></p><button class="editAmount">Edit Total Amount</button><button class="editAdvance">Edit Advance/Paid Amount</button><button class="editDetails">Edit Booking Details</button><button class="addPayment">➕ Add Payment</button><button class="paymentHistory">Payment History</button><button type="button" class="paymentReminder" style="background:#25D366;color:#fff">📲 WhatsApp Payment Reminder</button><div class="bookingExpenses" style="margin-top:10px;padding:8px;border:1px solid #e6cbd8;border-radius:10px;background:#fff7f8"><button type="button" class="expenseFoldToggle" aria-expanded="false">🧾 Order Expenses (<span class="expenseCount">0</span>) · ₹<span class="expenseFoldTotal">0</span>　＋</button><div class="expenseDetails" hidden><div class="expenseItems"></div><p><b>Total Expenses: ₹<span class="expenseTotal">0</span></b></p><p><b>Customer Paid: ₹<span class="customerPaid">0</span></b></p><p><b>Net After Expenses: ₹<span class="orderProfit">0</span></b></p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><select class="orderExpenseCategory" style="flex:1;min-width:135px"><option>Decoration</option><option>Travel</option><option>Labour</option><option>Sound</option><option>Catering</option><option>Photography</option><option>Material</option><option>Other</option></select><input class="orderExpenseAmount" type="number" min="1" step="0.01" placeholder="Amount ₹" style="flex:1;min-width:110px"></div><input class="orderExpenseDate" type="date" style="width:100%;margin-top:8px"><input class="orderExpenseNote" type="text" placeholder="Expense note (optional)" style="width:100%;margin-top:8px"><button type="button" class="addOrderExpense">➕ Add Expense</button><button type="button" class="orderExpensePdf">📄 Expense / Profit PDF</button></div></div><button type="button" class="cancelBooking btn-secondary">❌ Cancel Booking</button><button type="button" class="deleteBooking btn-danger">🗑️ Delete Booking</button>`;
         const select=card.querySelector(".status");select.value=status;
         const quoteResponseEl=card.querySelector(".quotationResponseStatus");
         if(quoteResponseEl && item.data["Quotation Response"]) quoteResponseEl.textContent="Customer quotation response: "+item.data["Quotation Response"]+(item.data["Quotation Response Note"]?" — "+item.data["Quotation Response Note"]:"");
@@ -1287,7 +1292,8 @@ async function loadBookings(setupLiveListener=true){
           expenseFold.innerHTML=`🧾 Order Expenses (<span class="expenseCount">${Array.isArray(item.data["Expenses"])?item.data["Expenses"].length:0}</span>) · ₹<span class="expenseFoldTotal">${money((Array.isArray(item.data["Expenses"])?item.data["Expenses"]:[]).reduce((sum,x)=>sum+Number(x.amount||0),0))}</span>　${isOpen?"−":"＋"}`;
         };
         renderOrderExpenses();
-        card.querySelector(".updateStatus").onclick=async()=>{try{await item.ref.update({"Booking Status":select.value,"Status Updated At":firebase.firestore.FieldValue.serverTimestamp()});alert("Booking status updated! Customer app मध्ये नवीन status दिसेल.");loadBookings();}catch(e){alert(e.message);}};
+        card.querySelector(".updateStatus").onclick=async()=>{try{await item.ref.update({"Booking Status":select.value,"Status Updated At":firebase.firestore.FieldValue.serverTimestamp()});await writeAdminActivity("Booking Status Updated",item.id,{status:select.value});alert("Booking status updated! Customer app मध्ये नवीन status दिसेल.");loadBookings();}catch(e){alert(e.message);}};
+        card.querySelector(".invoiceReceipt").onclick=()=>printBookingReceipt(item.data);
         card.querySelector(".sendQuotation").onclick=async()=>{
           const fresh=await item.ref.get(),data=fresh.data()||{};
           const totalText=prompt("Event quotation total amount (₹):",String(data["Total Amount"]||""));
@@ -1449,9 +1455,11 @@ function renderCustomerCRM(){
   const area=document.getElementById("customerCrmList");
   const summary=document.getElementById("customerCrmSummary");
   if(!area)return;
-  if(summary)summary.textContent="एकूण ग्राहक: "+customerCRMCache.length;
-  if(!customerCRMCache.length){area.innerHTML="<p>अजून ग्राहकांची माहिती उपलब्ध नाही.</p>";return;}
-  area.innerHTML=customerCRMCache.map((x,index)=>{
+  const related=(bookingCache||[]).filter(b=>String((b.data||{})["Customer UID"]||"")||bookingPhone(b.data||""));
+  const visibleCustomers=customerCRMCache.filter(c=>isOwnerAdmin()||related.some(b=>String((b.data||{})["Customer UID"]||"")===String(c.id)||bookingPhone(b.data||"")===String(c.phone||"")));
+  if(summary)summary.textContent="एकूण दिसणारे ग्राहक: "+visibleCustomers.length+" · प्रत्येक Admin नुसार संबंधित Booking History प्रोफाइलमध्ये दिसेल.";
+  if(!visibleCustomers.length){area.innerHTML="<p>अजून ग्राहकांची माहिती उपलब्ध नाही.</p>";return;}
+  area.innerHTML=visibleCustomers.map((x,index)=>{
     const name=crmEsc(x.name||"नाव उपलब्ध नाही");
     const phone=crmEsc(x.phone||"मोबाईल नंबर उपलब्ध नाही");
     const uid=String(x.id).replace(/[^a-zA-Z0-9_-]/g,"");
@@ -1510,7 +1518,7 @@ async function openCustomerDetails(uid){
     let html=`<b>👤 ${crmEsc(customer.name||"नाव उपलब्ध नाही")}</b><br>📱 ${crmEsc(customer.phone||"नंबर उपलब्ध नाही")}<br>📧 ${crmEsc(customer.email||"नाही")}<br>🗓️ Registration: ${crmEsc(crmDate(customer.createdAt))}<br>🕒 Last Login: ${crmEsc(crmDate(customer.lastLoginAt))}<br><hr><b>📋 Booking History (${bookings.length})</b>`;
     if(!bookings.length)html+="<p>या ग्राहकाची Booking सापडली नाही.</p>";
     bookings.forEach((b,i)=>{
-      html+=`<div style="padding:8px 0;border-bottom:1px solid #eadde3"><b>${i+1}. ${crmEsc(b["Event type"]||b.eventType||"Event")}</b><br>📅 ${crmEsc(b["Event date"]||b.eventDate||"तारीख नाही")}<br>📍 ${crmEsc(b["Event location"]||b.eventLocation||"ठिकाण नाही")}<br>📌 Status: ${crmEsc(b["Booking Status"]||b.Status||"Pending")}<br>💰 Total: ₹${crmEsc(b["Total Amount"]??b.totalAmount??"0")} | Paid: ₹${crmEsc(b["Advance Amount"]??b.advanceAmount??"0")} | Balance: ₹${crmEsc(b["Remaining Amount"]??b.remainingAmount??"0")}`;
+      html+=`<div style="padding:8px 0;border-bottom:1px solid #eadde3"><b>${i+1}. ${crmEsc(b["Event type"]||b.eventType||"Event")}</b><br>📅 ${crmEsc(b["Event date"]||b.eventDate||"तारीख नाही")}<br>📍 ${crmEsc(b["Event location"]||b.eventLocation||"ठिकाण नाही")}<br>📌 Status: ${crmEsc(b["Booking Status"]||b.Status||"Pending")}<br>👤 Accepted By: ${crmEsc(reportAdminName(bookingAdminRole(b))||"Unassigned / Not Recorded")}<br>💰 Total: ₹${crmEsc(b["Total Amount"]??b.totalAmount??"0")} | Paid: ₹${crmEsc(b["Advance Amount"]??b.advanceAmount??"0")} | Balance: ₹${crmEsc(b["Remaining Amount"]??b.remainingAmount??"0")}`;
       const history=Array.isArray(b["Payment History"])?b["Payment History"]:[];
       if(history.length){html+="<br><b>Payment History:</b>";history.forEach(h=>{html+=`<br>• ₹${crmEsc(h.amount??"")} – ${crmEsc(h.date||"")} – ${crmEsc(h.method||"")} – ${crmEsc(h.note||"")}`;});}
       html+="</div>";
@@ -1605,6 +1613,7 @@ async function confirmPayment(paymentId){
       transaction.update(bookingRef,{"Advance Amount":newAdvance,"Remaining Amount":Math.max(0,total-newAdvance),"Payment History":history});
       transaction.update(paymentRef,{status:"Confirmed",linkedBookingId:bookingId,linkedBookingName:bookingName(data),assignedAdminUid:data["Assigned Admin UID"]||auth.currentUser.uid,assignedAdminName:data["Assigned Admin Name"]||adminRoleLabel(),confirmedByAdminUid:auth.currentUser.uid,confirmedAt:firebase.firestore.FieldValue.serverTimestamp()});
     });
+    await writeAdminActivity("Payment Confirmed",bookingId,{bookingId,amount});
     alert("Payment confirmed and added to the selected booking!");
     await loadBookings();
   }catch(error){alert("Could not confirm payment: "+error.message);}
@@ -1614,6 +1623,37 @@ async function rejectPayment(paymentId){
   try{await db.collection("PendingPayments").doc(paymentId).update({status:"Rejected",rejectionReason:reason,rejectedAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Payment rejected.");loadPendingPayments();}
   catch(error){alert("Could not reject payment: "+error.message);}
 }
-</script>
-</body>
-</html>
+
+function selectedPerformanceAdmin(){return effectiveReportAdminFilter("performanceAdminFilter");}
+function adminRoleForReview(review,bookings){
+  const key=String(review.bookingId||review.linkedBookingId||review.orderId||"");
+  if(key){const b=bookings.find(x=>String(x.id)===key);return b?bookingAdminRole(b.data||{}):"";}
+  const explicit=String(review.assignedAdminRole||review.adminRole||"").toLowerCase();
+  return ["owner","admin1","admin2"].includes(explicit)?explicit:"";
+}
+async function generateAdminPerformanceReport(){
+  const box=document.getElementById("adminPerformanceResult");box.textContent="Report लोड होत आहे...";
+  try{
+    const filter=selectedPerformanceAdmin(),rows=applyReportAdminFilter(bookingCache,filter);
+    const reviewSnap=await db.collection("Feedback").get();
+    const reviews=reviewSnap.docs.map(d=>({id:d.id,...d.data()}));
+    const groups=["owner","admin1","admin2"].filter(r=>filter==="all"||r===filter);
+    const report=groups.map(role=>{
+      const bs=rows.filter(x=>bookingAdminRole(x.data||{})===role),rs=reviews.filter(x=>adminRoleForReview(x,bookingCache)===role);
+      const value=bs.reduce((n,x)=>n+Number((x.data||{})["Total Amount"]||0),0);
+      const paid=bs.reduce((n,x)=>n+Number((x.data||{})["Advance Amount"]||0),0);
+      const pending=bs.reduce((n,x)=>n+Math.max(0,Number((x.data||{})["Remaining Amount"]??(Number((x.data||{})["Total Amount"]||0)-Number((x.data||{})["Advance Amount"]||0)))),0);
+      const avg=rs.length?rs.reduce((n,x)=>n+Number(x.rating||0),0)/rs.length:0;
+      return {role,name:reportAdminName(role),bookings:bs.length,value,paid,pending,reviews:rs.length,avg,reviewRows:rs};
+    });
+    const unassignedReviews=reviews.filter(x=>!adminRoleForReview(x,bookingCache));
+    const unassignedBookings=rows.filter(x=>!bookingAdminRole(x.data||{})).length;
+    box.innerHTML=report.map(r=>`<div class="card"><h3>${esc(r.name)}</h3><p>Bookings Accepted: <b>${r.bookings}</b></p><p>Total Booking Value: <b>₹${money(r.value)}</b></p><p>Payments Received: <b>₹${money(r.paid)}</b></p><p>Pending Amount: <b>₹${money(r.pending)}</b></p><p>Customer Reviews: <b>${r.reviews}</b></p><p>Average Star Rating: <b>${r.avg.toFixed(1)} / 5</b></p></div>`).join("")+`<p><b>Unassigned / Not Recorded Bookings:</b> ${unassignedBookings} · <b>Unassigned Reviews:</b> ${unassignedReviews.length}</p><button type="button" onclick="printAdminPerformanceReport()">📄 Export Performance PDF</button>`;
+    window.currentAdminPerformance={report,filter,unassignedBookings,unassignedReviews};
+  }catch(e){box.textContent="Report लोड झाला नाही: "+e.message;}
+}
+function printAdminPerformanceReport(){const r=window.currentAdminPerformance;if(!r){alert("आधी Performance Report पाहा.");return;}const w=window.open("","_blank");if(!w){alert("PDF साठी pop-up allow करा.");return;}const rows=r.report.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.bookings}</td><td>₹${money(x.value)}</td><td>₹${money(x.paid)}</td><td>₹${money(x.pending)}</td><td>${x.reviews}</td><td>${x.avg.toFixed(1)} / 5</td></tr>`).join("");w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Admin Wise Performance</title><style>body{font-family:Arial;padding:22px;color:#39252f}h1{color:#7d365a}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:8px;text-align:left}th{background:#f6e8ef}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Admin Wise Performance Report</h2><p>Filter: ${esc(reportAdminName(r.filter))}</p><table><tr><th>Admin</th><th>Bookings</th><th>Booking Value</th><th>Paid</th><th>Pending</th><th>Reviews</th><th>Avg Rating</th></tr>${rows}</table><p>Unassigned bookings: ${r.unassignedBookings} · Unassigned reviews: ${r.unassignedReviews.length}</p><button onclick="print()">Print / Save PDF</button><script>setTimeout(()=>print(),400)<\/script></body></html>`);w.document.close();}
+function printBookingReceipt(b){const total=Number(b["Total Amount"]||0),paid=Number(b["Advance Amount"]||0),remaining=Number(b["Remaining Amount"]??total-paid),history=Array.isArray(b["Payment History"])?b["Payment History"]:[];const w=window.open("","_blank");if(!w){alert("Receipt PDF साठी pop-up allow करा.");return;}const rows=history.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.date||"-")}</td><td>${esc(p.method||"-")}</td><td>₹${money(p.amount)}</td></tr>`).join("");w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Booking Receipt</title><style>body{font-family:Arial;padding:24px;color:#39252f}h1,h2{color:#7d365a}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:8px}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Booking / Payment Receipt</h2><p><b>Customer:</b> ${esc(bookingName(b))}<br><b>Mobile:</b> ${esc(bookingPhone(b))}<br><b>Event:</b> ${esc(bookingEvent(b))}<br><b>Event Date:</b> ${esc(b["Event Date"]||b["Event date"]||"-")}<br><b>Accepted By:</b> ${esc(reportAdminName(bookingAdminRole(b)))}</p><h3>Total: ₹${money(total)} · Paid: ₹${money(paid)} · Balance: ₹${money(remaining)}</h3><h3>Payment History</h3><table><tr><th>No.</th><th>Date</th><th>Method</th><th>Amount</th></tr>${rows||'<tr><td colspan="4">No payment entries</td></tr>'}</table><p>Generated: ${new Date().toLocaleString("en-IN")}</p><button onclick="print()">Print / Save PDF</button><script>setTimeout(()=>print(),400)<\/script></body></html>`);w.document.close();}
+async function writeAdminActivity(action,recordId,details={}){try{if(!auth.currentUser)return;await db.collection("AdminActivity").add({action,recordId:String(recordId||""),details,adminUid:auth.currentUser.uid,adminEmail:auth.currentUser.email||"",adminRole:currentAdminRole||"",adminName:(currentAdminProfile&&currentAdminProfile.name)||adminRoleLabel(),createdAt:firebase.firestore.FieldValue.serverTimestamp()});}catch(e){console.warn("Activity log not saved; check Firestore AdminActivity rules",e);}}
+async function loadAdminActivityLog(){const box=document.getElementById("adminActivityList");if(!box)return;box.textContent="Loading...";try{let q=db.collection("AdminActivity");if(!isOwnerAdmin())q=q.where("adminUid","==",auth.currentUser.uid);const snap=await q.limit(100).get();const rows=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt&&b.createdAt.toMillis?b.createdAt.toMillis():0)-(a.createdAt&&a.createdAt.toMillis?a.createdAt.toMillis():0));box.innerHTML=rows.length?rows.map(x=>`<div style="padding:8px;border-bottom:1px solid #eadde3"><b>${esc(x.action||"Activity")}</b> · ${esc(reportAdminName(x.adminRole))}<br>Record: ${esc(x.recordId||"-")} · ${esc(x.adminEmail||"")}<br><small>${esc(crmDate(x.createdAt))}</small></div>`).join(""):"<p>Activity नोंद उपलब्ध नाही.</p>";}catch(e){box.textContent="Activity Log वाचता आला नाही: "+e.message+" (Firestore AdminActivity read permission तपासा.)";}}
+async function exportAdminBackup(){try{const bookings=(bookingCache||[]).map(x=>({id:x.id,data:x.data||{}}));const [feedbackSnap,customerSnap]=await Promise.all([db.collection("Feedback").get(),db.collection("Customers").get()]);const payload={app:"Magic Events & Decorators Admin Backup",version:1,createdAt:new Date().toISOString(),adminRole:currentAdminRole,bookings,feedback:feedbackSnap.docs.map(d=>({id:d.id,data:d.data()})),customers:isOwnerAdmin()?customerSnap.docs.map(d=>({id:d.id,data:d.data()})):[],businessExpenses:getBusinessExpenses()};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="Magic_Events_Backup_"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url);document.getElementById("backupRestoreStatus").
