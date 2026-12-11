@@ -1100,11 +1100,26 @@ async function acceptOrder(bookingId){
   }catch(error){alert(error.message||"Order Accept करता आली नाही.");}
 }
 
+async function getVisibleBookingSnapshots(){
+  const collection=db.collection("Bookings");
+  if(isOwnerAdmin()) return (await collection.get()).docs;
+  if(!auth.currentUser) throw new Error("Please login again.");
+  // Firestore Rules require each sub-admin query to be constrained to records
+  // that the signed-in admin is allowed to read.
+  const [ownedSnap,unassignedSnap]=await Promise.all([
+    collection.where("Assigned Admin UID","==",auth.currentUser.uid).get(),
+    collection.where("Assigned Admin UID","==","").get()
+  ]);
+  const unique=new Map();
+  ownedSnap.docs.concat(unassignedSnap.docs).forEach(doc=>unique.set(doc.id,doc));
+  return Array.from(unique.values());
+}
+
 async function loadBookings(setupLiveListener=true){
   const list=document.getElementById("bookingList");const cancelledList=document.getElementById("cancelledBookingList");list.innerHTML="Loading bookings...";cancelledList.innerHTML="Loading cancelled bookings...";
   try{
-    const snapshot=await db.collection("Bookings").get();
-    const allBookingRows=snapshot.docs.map(doc=>({id:doc.id,ref:doc.ref,data:doc.data()}));
+    const docs=await getVisibleBookingSnapshots();
+    const allBookingRows=docs.map(doc=>({id:doc.id,ref:doc.ref,data:doc.data()}));
     // Main Admin sees all orders. Admin One/Two see only their accepted orders; all three see unassigned requests in the Accept/Deny notification area.
     const availableRequests=allBookingRows.filter(x=>isAvailableForCurrentAdmin(x.data));
     renderNewOrderRequests(availableRequests);
@@ -1122,11 +1137,17 @@ async function loadBookings(setupLiveListener=true){
     }
     renderUpcomingEvents();
     if(setupLiveListener && !bookingListener){
-      bookingListener=db.collection("Bookings").onSnapshot(()=>{
-        loadBookings(false);
-      },error=>{
+      // Listen only to queries permitted by the Firestore security rules.
+      const listenQueries=isOwnerAdmin()
+        ? [db.collection("Bookings")]
+        : [
+            db.collection("Bookings").where("Assigned Admin UID","==",auth.currentUser.uid),
+            db.collection("Bookings").where("Assigned Admin UID","==","")
+          ];
+      const unsubs=listenQueries.map(query=>query.onSnapshot(()=>loadBookings(false),error=>{
         console.error("Live booking listener error:",error);
-      });
+      }));
+      bookingListener=()=>unsubs.forEach(unsub=>unsub());
     }
     if(bookingCache.length===0){document.getElementById("activeCount").textContent="0";document.getElementById("cancelledCount").textContent="0";list.innerHTML="<div class='card'>No active bookings found.</div>";cancelledList.innerHTML="<div class='card'>No cancelled bookings.</div>";}
     else{
@@ -1459,13 +1480,11 @@ async function loadAdminFeedback(){
 async function loadPendingPayments(){
   const box=document.getElementById("pendingPayments");box.innerHTML="⏳ Loading pending payments...";
   try{
-    const snapshot=await db.collection("PendingPayments").where("status","==","Pending").get();
-    const ownedBookingIds=new Set(bookingCache.map(x=>String(x.id)));
-    const ownedCustomerUids=new Set(bookingCache.map(x=>String((x.data||{})["Customer UID"]||"" )).filter(Boolean));
-    const visiblePayments=snapshot.docs.filter(doc=>{
-      const p=doc.data()||{};
-      return isOwnerAdmin() || (p.linkedBookingId && ownedBookingIds.has(String(p.linkedBookingId))) || (!p.linkedBookingId && p.customerUid && ownedCustomerUids.has(String(p.customerUid)));
-    });
+    const paymentQuery=isOwnerAdmin()
+      ? db.collection("PendingPayments").where("status","==","Pending")
+      : db.collection("PendingPayments").where("status","==","Pending").where("assignedAdminUid","==",auth.currentUser.uid);
+    const snapshot=await paymentQuery.get();
+    const visiblePayments=snapshot.docs;
     document.getElementById("pendingPaymentCount").textContent=visiblePayments.length;
     if(!visiblePayments.length){box.innerHTML="<div class='card'><h3>💰 No Pending Payments</h3></div>";return;}
     let html="<h2>💰 Pending Payments Approval</h2>";
