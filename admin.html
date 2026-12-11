@@ -161,7 +161,7 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
     <div class="card" id="businessQuickSummary" style="margin:12px 0;background:#fff7e8;border:1px solid #e5c46a">
       <h2>📈 Business Dashboard</h2>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-        <div class="card"><small>Total Bookings</small><h2 id="dashTotalBookings">0</h2></div>
+        <div class="card"><small>Visible Bookings</small><h2 id="dashTotalBookings">0</h2></div>
         <div class="card"><small>Confirmed / Active</small><h2 id="dashActiveBookings">0</h2></div>
         <div class="card"><small>Total Paid</small><h2 id="dashTotalPaid">₹0</h2></div>
         <div class="card"><small>Balance Due</small><h2 id="dashBalanceDue">₹0</h2></div>
@@ -180,11 +180,11 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       <div id="pendingPayments"></div>
     </section>
     <div class="folder-grid">
-      <button class="booking-folder" onclick="openBookingFolder('active')">📁 Active Bookings <span id="activeCount">0</span></button>
+      <button class="booking-folder" onclick="openBookingFolder('active')">📦 Orders <span id="activeCount">0</span></button>
       <button class="booking-folder cancelled-folder" onclick="openBookingFolder('cancelled')">📁 Cancelled Bookings <span id="cancelledCount">0</span></button>
     </div>
     <section id="activeFolder" class="folder-panel" style="display:none">
-      <h2>📋 Active Bookings</h2>
+      <h2>📦 Orders</h2>
       <button class="btn-secondary" onclick="closeBookingFolders()">← Back to Folders</button>
       <input id="activeBookingSearch" type="search" placeholder="🔍 नाव, मोबाईल किंवा Event शोधा..." oninput="filterBookingCards('bookingList','activeBookingSearch')" style="width:100%;padding:12px;border:1px solid #d8bdcb;border-radius:10px;margin:10px 0">
       <div id="bookingList"></div>
@@ -1025,11 +1025,43 @@ function closeBookingFolders(){
   window.scrollTo({top:0,behavior:"smooth"});
 }
 
+function isAssignedToCurrentAdmin(data){
+  return !!auth.currentUser && String(data["Assigned Admin UID"]||"")===String(auth.currentUser.uid);
+}
+function isUnassignedOrder(data){return !String(data["Assigned Admin UID"]||"").trim();}
+async function acceptOrder(bookingId){
+  if(!isAdminOne()&&!isAdminTwo()){alert("फक्त Admin One किंवा Admin Two Order Accept करू शकतात.");return;}
+  const user=auth.currentUser;
+  if(!user){alert("कृपया पुन्हा Login करा.");return;}
+  const adminName=(currentAdminProfile&&currentAdminProfile.name)||adminRoleLabel();
+  const ref=db.collection("Bookings").doc(bookingId);
+  try{
+    await db.runTransaction(async transaction=>{
+      const fresh=await transaction.get(ref);
+      if(!fresh.exists)throw new Error("ही Order उपलब्ध नाही.");
+      const data=fresh.data()||{};
+      const assigned=String(data["Assigned Admin UID"]||"").trim();
+      if(assigned)throw new Error("ही Order आधीच "+(data["Assigned Admin Name"]||"दुसऱ्या Admin")+" यांनी Accept केली आहे.");
+      transaction.update(ref,{
+        "Assigned Admin UID":user.uid,
+        "Assigned Admin Name":adminName,
+        "Assigned Admin Role":currentAdminRole,
+        "Assignment Status":"Accepted",
+        "Accepted At":firebase.firestore.FieldValue.serverTimestamp()
+      });
+    });
+    alert("Order Accept झाली! आता ती तुमच्या Orders मध्ये आणि Main Admin च्या Panel मध्ये दिसेल.");
+    await loadBookings();
+  }catch(error){alert(error.message||"Order Accept करता आली नाही.");}
+}
+
 async function loadBookings(setupLiveListener=true){
   const list=document.getElementById("bookingList");const cancelledList=document.getElementById("cancelledBookingList");list.innerHTML="Loading bookings...";cancelledList.innerHTML="Loading cancelled bookings...";
   try{
     const snapshot=await db.collection("Bookings").get();
-    bookingCache=snapshot.docs.map(doc=>({id:doc.id,ref:doc.ref,data:doc.data()}));
+    const allBookingRows=snapshot.docs.map(doc=>({id:doc.id,ref:doc.ref,data:doc.data()}));
+    // Main Admin sees every order. Admin One/Two see unassigned requests and only their own accepted orders.
+    bookingCache=isOwnerAdmin()?allBookingRows:allBookingRows.filter(x=>isUnassignedOrder(x.data)||isAssignedToCurrentAdmin(x.data));
     const dashTotal=document.getElementById("dashTotalBookings");
     if(dashTotal){
       const rows=bookingCache.map(x=>x.data);
@@ -1049,15 +1081,20 @@ async function loadBookings(setupLiveListener=true){
         console.error("Live booking listener error:",error);
       });
     }
-    if(snapshot.empty){document.getElementById("activeCount").textContent="0";document.getElementById("cancelledCount").textContent="0";list.innerHTML="<div class='card'>No active bookings found.</div>";cancelledList.innerHTML="<div class='card'>No cancelled bookings.</div>";}
+    if(bookingCache.length===0){document.getElementById("activeCount").textContent="0";document.getElementById("cancelledCount").textContent="0";list.innerHTML="<div class='card'>No active bookings found.</div>";cancelledList.innerHTML="<div class='card'>No cancelled bookings.</div>";}
     else{
       list.innerHTML="";cancelledList.innerHTML="";
       bookingCache.forEach(item=>{
         const doc={id:item.id,ref:item.ref,data:()=>item.data};
         const b=item.data,name=bookingName(b),phone=bookingPhone(b),event=bookingEvent(b),date=b["Event Date"]||b.date||"",location=b["Event Address"]||b.location||"",total=Number(b["Total Amount"]||0),advance=Number(b["Advance Amount"]||0),remaining=Number(b["Remaining Amount"]??(total-advance)),status=b["Booking Status"]||b.Status||"Pending";
         const card=document.createElement("div");card.className="card";card.dataset.search=[name,phone,event].join(" ").toLowerCase();
-        card.innerHTML=`<h3>👤 ${esc(name)}</h3><p>📱 ${esc(phone)}</p><p>🎉 Event: ${esc(event)}</p><p>📅 Date: ${esc(date)}</p><p>📍 Location: ${esc(location)}</p><p>💰 Total: ₹${money(total)}</p><p>💵 Advance/Paid: ₹${money(advance)}</p><p>🧾 Remaining: ₹${money(remaining)}</p><label>Booking Status</label><select class="status"><option>Pending</option><option>Confirmed</option><option>Decoration Started</option><option>Event Completed</option><option>Completed</option><option>Cancelled</option></select><button class="updateStatus">Update Status</button><button type="button" class="sendQuotation">🧾 Create / Send Digital Quotation</button><button type="button" class="whatsappConfirm" style="background:#25D366;color:#fff">📲 WhatsApp Booking Confirmation</button><p class="quotationResponseStatus" style="font-size:13px;color:#7d365a"></p><button class="editAmount">Edit Total Amount</button><button class="editAdvance">Edit Advance/Paid Amount</button><button class="editDetails">Edit Booking Details</button><button class="addPayment">➕ Add Payment</button><button class="paymentHistory">Payment History</button><button type="button" class="paymentReminder" style="background:#25D366;color:#fff">📲 WhatsApp Payment Reminder</button><div class="bookingExpenses" style="margin-top:10px;padding:8px;border:1px solid #e6cbd8;border-radius:10px;background:#fff7f8"><button type="button" class="expenseFoldToggle" aria-expanded="false">🧾 Order Expenses (<span class="expenseCount">0</span>) · ₹<span class="expenseFoldTotal">0</span>　＋</button><div class="expenseDetails" hidden><div class="expenseItems"></div><p><b>Total Expenses: ₹<span class="expenseTotal">0</span></b></p><p><b>Customer Paid: ₹<span class="customerPaid">0</span></b></p><p><b>Net After Expenses: ₹<span class="orderProfit">0</span></b></p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><select class="orderExpenseCategory" style="flex:1;min-width:135px"><option>Decoration</option><option>Travel</option><option>Labour</option><option>Sound</option><option>Catering</option><option>Photography</option><option>Material</option><option>Other</option></select><input class="orderExpenseAmount" type="number" min="1" step="0.01" placeholder="Amount ₹" style="flex:1;min-width:110px"></div><input class="orderExpenseDate" type="date" style="width:100%;margin-top:8px"><input class="orderExpenseNote" type="text" placeholder="Expense note (optional)" style="width:100%;margin-top:8px"><button type="button" class="addOrderExpense">➕ Add Expense</button><button type="button" class="orderExpensePdf">📄 Expense / Profit PDF</button></div></div><button type="button" class="cancelBooking btn-secondary">❌ Cancel Booking</button><button type="button" class="deleteBooking btn-danger">🗑️ Delete Booking</button>`;
+        const assignedUid=String(b["Assigned Admin UID"]||"");
+        const assignmentInfo=assignedUid?`<p style="padding:8px;background:#e8f5e9;border-radius:8px"><b>✅ Accepted by:</b> ${esc(b["Assigned Admin Name"]||"Admin")} ${isOwnerAdmin()?"":"(तुमची Order)"}</p>`:`<p style="padding:8px;background:#fff3cd;border-radius:8px"><b>🕒 New Request — अजून Accept झालेली नाही</b></p>`;
+        const acceptButton=(!isOwnerAdmin()&&!assignedUid)?`<button type="button" class="acceptOrderBtn" style="background:#287c45">✅ Accept This Order</button>`:"";
+        card.innerHTML=`<h3>👤 ${esc(name)}</h3>${assignmentInfo}${acceptButton}<p>📱 ${esc(phone)}</p><p>🎉 Event: ${esc(event)}</p><p>📅 Date: ${esc(date)}</p><p>📍 Location: ${esc(location)}</p><p>💰 Total: ₹${money(total)}</p><p>💵 Advance/Paid: ₹${money(advance)}</p><p>🧾 Remaining: ₹${money(remaining)}</p><label>Booking Status</label><select class="status"><option>Pending</option><option>Confirmed</option><option>Decoration Started</option><option>Event Completed</option><option>Completed</option><option>Cancelled</option></select><button class="updateStatus">Update Status</button><button type="button" class="sendQuotation">🧾 Create / Send Digital Quotation</button><button type="button" class="whatsappConfirm" style="background:#25D366;color:#fff">📲 WhatsApp Booking Confirmation</button><p class="quotationResponseStatus" style="font-size:13px;color:#7d365a"></p><button class="editAmount">Edit Total Amount</button><button class="editAdvance">Edit Advance/Paid Amount</button><button class="editDetails">Edit Booking Details</button><button class="addPayment">➕ Add Payment</button><button class="paymentHistory">Payment History</button><button type="button" class="paymentReminder" style="background:#25D366;color:#fff">📲 WhatsApp Payment Reminder</button><div class="bookingExpenses" style="margin-top:10px;padding:8px;border:1px solid #e6cbd8;border-radius:10px;background:#fff7f8"><button type="button" class="expenseFoldToggle" aria-expanded="false">🧾 Order Expenses (<span class="expenseCount">0</span>) · ₹<span class="expenseFoldTotal">0</span>　＋</button><div class="expenseDetails" hidden><div class="expenseItems"></div><p><b>Total Expenses: ₹<span class="expenseTotal">0</span></b></p><p><b>Customer Paid: ₹<span class="customerPaid">0</span></b></p><p><b>Net After Expenses: ₹<span class="orderProfit">0</span></b></p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><select class="orderExpenseCategory" style="flex:1;min-width:135px"><option>Decoration</option><option>Travel</option><option>Labour</option><option>Sound</option><option>Catering</option><option>Photography</option><option>Material</option><option>Other</option></select><input class="orderExpenseAmount" type="number" min="1" step="0.01" placeholder="Amount ₹" style="flex:1;min-width:110px"></div><input class="orderExpenseDate" type="date" style="width:100%;margin-top:8px"><input class="orderExpenseNote" type="text" placeholder="Expense note (optional)" style="width:100%;margin-top:8px"><button type="button" class="addOrderExpense">➕ Add Expense</button><button type="button" class="orderExpensePdf">📄 Expense / Profit PDF</button></div></div><button type="button" class="cancelBooking btn-secondary">❌ Cancel Booking</button><button type="button" class="deleteBooking btn-danger">🗑️ Delete Booking</button>`;
         const select=card.querySelector(".status");select.value=status;
+        const acceptBtn=card.querySelector(".acceptOrderBtn");
+        if(acceptBtn)acceptBtn.onclick=()=>acceptOrder(item.id);
         const quoteResponseEl=card.querySelector(".quotationResponseStatus");
         if(quoteResponseEl && item.data["Quotation Response"]) quoteResponseEl.textContent="Customer quotation response: "+item.data["Quotation Response"]+(item.data["Quotation Response Note"]?" — "+item.data["Quotation Response Note"]:"");
         const renderOrderExpenses=()=>{
