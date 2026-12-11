@@ -1938,6 +1938,11 @@
           "Gallery Photo URL": photoUrl,
           "Gallery Video URL": videoUrl,
           "Customer UID": customerAuth && customerAuth.currentUser ? customerAuth.currentUser.uid : "",
+          "Assigned Admin UID": "",
+          "Assigned Admin Name": "",
+          "Assigned Admin Role": "",
+          "Assignment Status": "Pending",
+          "Denied By Admin UIDs": [],
           "Created At": firebase.firestore.FieldValue.serverTimestamp()
         });
         firestoreBookingId = bookingDoc.id;
@@ -2009,7 +2014,13 @@
     }
 
     async function submitPaymentForApproval() {
-      if (!customerAuth || !customerAuth.currentUser) { alert("Please login to submit payment."); document.getElementById("account").scrollIntoView(); return; }
+      const user = customerAuth && customerAuth.currentUser;
+      if (!user || !customerDB) {
+        alert("Please login to submit payment.");
+        document.getElementById("account").scrollIntoView();
+        return;
+      }
+
       const amount = Number(document.getElementById("paymentAmount").value);
       const utr = document.getElementById("paymentUTR").value.trim();
       const method = document.getElementById("paymentMethod").value;
@@ -2021,7 +2032,6 @@
         alert("Please enter a valid payment amount.");
         return;
       }
-
       if (!utr || !customerName || !/^\d{10}$/.test(customerPhone)) {
         alert("Enter UTR, customer name and valid 10-digit booking mobile number.");
         return;
@@ -2030,23 +2040,52 @@
       const button = document.querySelector(
         'button[onclick="submitPaymentForApproval()"]'
       );
-
       if (button) {
         button.disabled = true;
         button.textContent = "Submitting...";
       }
 
       try {
-        if (!customerDB) {
-          throw new Error("Payment service is unavailable. Please check your internet connection and try again.");
+        // Only search bookings belonging to the signed-in customer.
+        const matchingBookings = await customerDB.collection("Bookings")
+          .where("Customer UID", "==", user.uid)
+          .where("Customer phone", "==", customerPhone)
+          .get();
+
+        if (matchingBookings.empty) {
+          throw new Error("या मोबाइल नंबरसाठी तुमची Booking सापडली नाही. Booking मधील मोबाइल नंबर तपासा.");
         }
 
-        let bookingId = "";
-        const matchingBookings = await customerDB.collection("Bookings")
-          .where("Customer phone", "==", customerPhone).get();
+        let selectedBooking;
         if (matchingBookings.size === 1) {
-          bookingId = matchingBookings.docs[0].id;
+          selectedBooking = matchingBookings.docs[0];
+        } else {
+          const choices = matchingBookings.docs.map((doc, index) => {
+            const data = doc.data();
+            return (index + 1) + ". " + (data["Event type"] || "Event") +
+              " | " + (data["Event Date"] || "Date not set") +
+              " | ID: " + doc.id;
+          }).join("\n");
+
+          const answer = prompt(
+            "ही Payment कोणत्या Booking साठी आहे? क्रमांक निवडा:\n\n" + choices
+          );
+          if (answer === null) return;
+          const selectedIndex = Number(answer) - 1;
+          if (!Number.isInteger(selectedIndex) ||
+              selectedIndex < 0 ||
+              selectedIndex >= matchingBookings.docs.length) {
+            throw new Error("चुकीचा Booking क्रमांक निवडला.");
+          }
+          selectedBooking = matchingBookings.docs[selectedIndex];
         }
+
+        const bookingData = selectedBooking.data();
+        if (bookingData["Customer UID"] !== user.uid) {
+          throw new Error("Booking ownership could not be verified.");
+        }
+
+        const assignedAdminUid = bookingData["Assigned Admin UID"] || "";
 
         await customerDB.collection("PendingPayments").add({
           amount,
@@ -2055,13 +2094,17 @@
           note,
           customerName,
           customerPhone,
-          customerUid: customerAuth && customerAuth.currentUser ? customerAuth.currentUser.uid : "",
-          bookingId,
+          customerUid: user.uid,
+          linkedBookingId: selectedBooking.id,
+          assignedAdminUid,
           status: "Pending",
           createdAt: firebase.firestore.FieldValue.serverTimestamp()
         });
 
-        alert("Payment submitted successfully! Waiting for Admin Approval 🙏");
+        alert(
+          "Payment submitted successfully! Waiting for Admin Approval 🙏\n" +
+          "Booking ID: " + selectedBooking.id
+        );
       } catch (error) {
         console.error("Payment submission error:", error);
         alert("Payment submission failed: " + error.message);
@@ -2089,4 +2132,4 @@
     go("home");
   </script>
 </body>
-            </html>
+</html>
