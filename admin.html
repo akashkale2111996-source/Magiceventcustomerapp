@@ -141,6 +141,7 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
 .bookingExpenses .expenseDetails[hidden]{display:none!important}
 .bookingExpenses .expenseDetails{padding-top:7px}
 
+body.subadmin .admin-filter-wrap{display:none!important}
 </style>
 </head>
 <body>
@@ -348,8 +349,9 @@ function isSubAdmin(){return isAdminOne()||isAdminTwo();}
 function adminRoleLabel(){return isOwnerAdmin()?"ADMIN":isAdminOne()?"ADMIN ONE":isAdminTwo()?"ADMIN TWO":"ADMIN ONE";}
 function adminFilterLabel(){const v=adminFilterValue();return ({all:"All Admins",owner:"Main Admin",admin1:"Admin One",admin2:"Admin Two",unassigned:"Unassigned",unknown:"Not Recorded"})[v]||"All Admins";}
 function adminFilterValue(){return isOwnerAdmin()?(window.activeAdminFilter||"all"):currentAdminRole;}
-function adminFilterControl(id){return `<label for="${id}">Admin नुसार Filter</label><select id="${id}" class="admin-wise-filter" onchange="setAdminFilter(this.value)"><option value="all">All Admins</option><option value="owner">Main Admin</option><option value="admin1">Admin One</option><option value="admin2">Admin Two</option><option value="unassigned">Unassigned</option><option value="unknown">Not Recorded</option></select>`;}
-function setAdminFilter(value){window.activeAdminFilter=isOwnerAdmin()?value:currentAdminRole;document.querySelectorAll('.admin-wise-filter').forEach(el=>{el.value=window.activeAdminFilter;el.disabled=!isOwnerAdmin();});if(document.getElementById('activeFolder')?.style.display!=='none'||document.getElementById('cancelledFolder')?.style.display!=='none')loadBookings(false);if(document.getElementById('monthlyReportResult'))document.getElementById('monthlyReportResult').innerHTML='';if(document.getElementById('pendingReportResult'))document.getElementById('pendingReportResult').innerHTML='';if(document.getElementById('yearlyReportResult'))document.getElementById('yearlyReportResult').innerHTML='';loadCustomerCRM();loadAdminFeedback();}
+function adminFilterControl(id){return `<div class="admin-filter-wrap"><label for="${id}">Admin नुसार Filter</label><select id="${id}" class="admin-wise-filter" onchange="setAdminFilter(this.value)"><option value="all">All Admins</option><option value="owner">Main Admin</option><option value="admin1">Admin One</option><option value="admin2">Admin Two</option><option value="unassigned">Unassigned</option><option value="unknown">Not Recorded</option></select></div>`;}
+function applyAdminFilterVisibility(){const sub=!isOwnerAdmin();document.body.classList.toggle("subadmin",sub);document.querySelectorAll(".admin-wise-filter").forEach(el=>{el.disabled=sub;el.value=adminFilterValue();const label=el.previousElementSibling;if(label&&label.tagName==="LABEL")label.style.display=sub?"none":"";const wrap=el.closest(".admin-filter-wrap");if(wrap)wrap.style.display=sub?"none":"";const parent=el.parentElement;if(parent&&parent.id==="ordersAdminFilter")parent.style.display=sub?"none":"";});document.querySelectorAll("#cancelledAdminSelect").forEach(el=>{if(sub){el.style.display="none";if(el.previousElementSibling?.tagName==="LABEL")el.previousElementSibling.style.display="none";}else{el.style.display="";if(el.previousElementSibling?.tagName==="LABEL")el.previousElementSibling.style.display="";}});}
+function setAdminFilter(value){window.activeAdminFilter=isOwnerAdmin()?value:currentAdminRole;applyAdminFilterVisibility();if(document.getElementById('activeFolder')?.style.display!=='none'||document.getElementById('cancelledFolder')?.style.display!=='none')loadBookings(false);if(document.getElementById('monthlyReportResult'))document.getElementById('monthlyReportResult').innerHTML='';if(document.getElementById('pendingReportResult'))document.getElementById('pendingReportResult').innerHTML='';if(document.getElementById('yearlyReportResult'))document.getElementById('yearlyReportResult').innerHTML='';loadCustomerCRM();loadAdminFeedback();}
 function assignmentRole(b){const uid=String(b?.["Assigned Admin UID"]||"").trim();const role=String(b?.["Assigned Admin Role"]||"").toLowerCase();return !uid?"unassigned":(["owner","admin1","admin2"].includes(role)?role:"unknown");}
 function assignmentName(b){const r=assignmentRole(b);return r==="owner"?"Main Admin":r==="admin1"?"Admin One":r==="admin2"?"Admin Two":r==="unassigned"?"Unassigned":"Not Recorded";}
 function filterRowsForAdmin(rows,filter=adminFilterValue()){if(!isOwnerAdmin())return rows.filter(x=>String((x.data||x)["Assigned Admin UID"]||"")===String(auth.currentUser?.uid||""));if(filter==="all")return rows;if(filter==="unknown")return rows.filter(x=>assignmentRole(x.data||x)==="unknown");return rows.filter(x=>assignmentRole(x.data||x)===filter);}
@@ -362,7 +364,7 @@ function updateRoleUI(user,profile){
   if(name)name.textContent=(profile&&profile.name)||adminRoleLabel();
   if(email)email.textContent=(user&&user.email)||"";
   if(badge){badge.textContent=isOwnerAdmin()?"👑 ADMIN":"👤 "+adminRoleLabel();badge.style.background=isOwnerAdmin()?"#7d365a":"#526477";}
-  window.activeAdminFilter=isOwnerAdmin()?(window.activeAdminFilter||"all"):currentAdminRole;document.querySelectorAll(".admin-wise-filter").forEach(filter=>{filter.disabled=!isOwnerAdmin();filter.value=window.activeAdminFilter;});
+  window.activeAdminFilter=isOwnerAdmin()?(window.activeAdminFilter||"all"):currentAdminRole;applyAdminFilterVisibility();
 }
 
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
