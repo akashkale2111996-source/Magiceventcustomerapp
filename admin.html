@@ -367,6 +367,13 @@ function updateRoleUI(user,profile){
 
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
 function money(value){return Number(value||0).toLocaleString("en-IN");}
+function bookingTotalAmount(b){
+  const saved=Number(b?.["Total Amount"]??b?.totalAmount??0);
+  if(Number.isFinite(saved)&&saved>0)return saved;
+  const paid=Number(b?.["Advance Amount"]??b?.advanceAmount??0);
+  const remaining=Number(b?.["Remaining Amount"]??b?.remainingAmount??0);
+  return Math.max(0,paid+remaining);
+}
 function bookingName(b){return b["Customer name"]||b.customerName||"Not available";}
 function bookingPhone(b){return String(b["Customer phone"]||b.phone||"").trim();}
 function bookingEvent(b){return b["Event type"]||b.event||"";}
@@ -570,7 +577,7 @@ function renderUpcomingEvents(){
     return;
   }
   target.innerHTML=upcoming.map(({b,status,date})=>{
-    const total=Number(b["Total Amount"]||0);
+    const total=bookingTotalAmount(b);
     const paid=Number(b["Advance Amount"]||0);
     const remaining=Number(b["Remaining Amount"]??(total-paid));
     const days=Math.round((date-today)/86400000);
@@ -618,9 +625,9 @@ function renderBookingCalendar(){
     (byDay[day]||(byDay[day]=[])).push({
       name:bookingName(b),phone:bookingPhone(b),event:bookingEvent(b),
       date:String(b["Event Date"]||b["Event date"]||b.date||""),
-      status,total:Number(b["Total Amount"]||0),
+      status,total:bookingTotalAmount(b),
       paid:Number(b["Advance Amount"]||0),
-      remaining:Number(b["Remaining Amount"]??(Number(b["Total Amount"]||0)-Number(b["Advance Amount"]||0)))
+      remaining:Number(b["Remaining Amount"]??(bookingTotalAmount(b)-Number(b["Advance Amount"]||0)))
     });
   });
   const busyDays=Object.values(byDay).filter(a=>a.length>1).length;
@@ -675,7 +682,7 @@ function generateMonthlyReport(){
       }
     });
   });
-  const bookingValue=monthBookings.reduce((s,x)=>s+Number((x.data||{})["Total Amount"]||0),0);
+  const bookingValue=monthBookings.reduce((s,x)=>s+bookingTotalAmount(x.data||{}),0);
   const remaining=monthBookings.reduce((s,x)=>s+Number((x.data||{})["Remaining Amount"]||0),0);
   const cancelled=monthBookings.filter(x=>(x.data["Booking Status"]||x.data.Status||"Pending")==="Cancelled").length;
   const fmt=n=>"₹"+money(n);
@@ -767,12 +774,12 @@ function generatePendingPaymentReport(){
   const rows=filterRowsForAdmin(bookingCache||[]).filter(item=>{
     const b=item.data||{};
     const status=b["Booking Status"]||b.Status||"Pending";
-    const remaining=Number(b["Remaining Amount"]??(Number(b["Total Amount"]||0)-Number(b["Advance Amount"]||0)));
+    const remaining=Number(b["Remaining Amount"]??(bookingTotalAmount(b)-Number(b["Advance Amount"]||0)));
     const eventDate=String(b["Event Date"]||b["Event date"]||b.eventDate||"");
     return status!=="Cancelled" && remaining>0 && eventDate.slice(0,7)===month;
   }).map(item=>{
     const b=item.data||{};
-    const total=Number(b["Total Amount"]||0);
+    const total=bookingTotalAmount(b);
     const paid=Number(b["Advance Amount"]||0);
     const remaining=Number(b["Remaining Amount"]??(total-paid));
     return {name:b["Customer name"]||b["Customer Name"]||"Customer",phone:b["Customer phone"]||b["Customer Phone"]||"",event:b["Event type"]||b["Event Type"]||"",date:b["Event Date"]||b["Event date"]||"",total,paid,remaining};
@@ -822,7 +829,7 @@ function generateYearlyReport(){
       }
     });
   });
-  const bookingValue=yearBookings.reduce((s,x)=>s+Number((x.data||{})["Total Amount"]||0),0);
+  const bookingValue=yearBookings.reduce((s,x)=>s+bookingTotalAmount(x.data||{}),0);
   const remaining=yearBookings.reduce((s,x)=>s+Number((x.data||{})["Remaining Amount"]||0),0);
   const cancelled=yearBookings.filter(x=>(x.data["Booking Status"]||x.data.Status||"Pending")==="Cancelled").length;
   box.innerHTML=`<div class="card"><p><b>Bookings:</b> ${yearBookings.length}</p><p><b>Cancelled bookings:</b> ${cancelled}</p><p><b>Total booking value:</b> ₹${money(bookingValue)}</p><p><b>Payments received during ${year}:</b> ₹${money(collected)} (${paymentCount} entries)</p><p><b>Remaining on ${year} bookings:</b> ₹${money(remaining)}</p><p><b>Deleted booking backups available:</b> ${archived.length}</p><button onclick="printYearlyReport()">📄 Print / Save Yearly PDF</button></div>`;
@@ -1195,7 +1202,7 @@ async function loadBookings(setupLiveListener=true){
       list.innerHTML="";cancelledList.innerHTML="";
       filterRowsForAdmin(bookingCache).forEach(item=>{
         const doc={id:item.id,ref:item.ref,data:()=>item.data};
-        const b=item.data,name=bookingName(b),phone=bookingPhone(b),event=bookingEvent(b),date=b["Event Date"]||b.date||"",location=b["Event Address"]||b.location||"",total=Number(b["Total Amount"]||0),advance=Number(b["Advance Amount"]||0),remaining=Number(b["Remaining Amount"]??(total-advance)),status=b["Booking Status"]||b.Status||"Pending";
+        const b=item.data,name=bookingName(b),phone=bookingPhone(b),event=bookingEvent(b),date=b["Event Date"]||b.date||"",location=b["Event Address"]||b.location||"",total=bookingTotalAmount(b),advance=Number(b["Advance Amount"]||0),remaining=Number(b["Remaining Amount"]??(total-advance)),status=b["Booking Status"]||b.Status||"Pending";
         const card=document.createElement("div");card.className="card";card.dataset.search=[name,phone,event].join(" ").toLowerCase();
         const assignedUid=String(b["Assigned Admin UID"]||"");
         const assignmentInfo=assignedUid?`<p style="padding:8px;background:#e8f5e9;border-radius:8px"><b>✅ Accepted by:</b> ${esc(b["Assigned Admin Name"]||"Admin")} ${isOwnerAdmin()?"":"(तुमची Order)"}</p>`:"";
@@ -1274,7 +1281,7 @@ async function loadBookings(setupLiveListener=true){
         card.querySelector(".updateStatus").onclick=async()=>{try{await item.ref.update({"Booking Status":select.value,"Status Updated At":firebase.firestore.FieldValue.serverTimestamp()});alert("Booking status updated! Customer app मध्ये नवीन status दिसेल.");loadBookings();}catch(e){alert(e.message);}};
         card.querySelector(".sendQuotation").onclick=async()=>{
           const fresh=await item.ref.get(),data=fresh.data()||{};
-          const totalText=prompt("Event quotation total amount (₹):",String(data["Total Amount"]||""));
+          const totalText=prompt("Event quotation total amount (₹):",String(bookingTotalAmount(data)||""));
           if(totalText===null)return;
           const total=Number(totalText);
           if(!Number.isFinite(total)||total<0){alert("कृपया योग्य Total Amount टाका.");return;}
