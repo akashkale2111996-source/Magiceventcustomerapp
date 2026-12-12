@@ -221,6 +221,7 @@ body.subadmin label[for="customerAdminSelect"]{display:none!important}
     </section>
     <div class="card" id="bookingCalendarCard">
       <h2>📅 Booking Calendar</h2>
+      <div id="calendarAdminFilter" class="admin-filter-wrap"></div>
       <label for="bookingCalendarMonth">Select Month</label>
       <input type="month" id="bookingCalendarMonth">
       <button type="button" onclick="renderBookingCalendar()">View Calendar</button>
@@ -367,7 +368,7 @@ function adminFilterLabel(){const v=adminFilterValue();return ({all:"All Admins"
 function adminFilterValue(){return isOwnerAdmin()?(window.activeAdminFilter||"all"):currentAdminRole;}
 function adminFilterControl(id){return `<div class="admin-filter-wrap"><label for="${id}">Admin नुसार Filter</label><select id="${id}" class="admin-wise-filter" onchange="setAdminFilter(this.value)"><option value="all">All Admins</option><option value="owner">Main Admin</option><option value="admin1">Admin One</option><option value="admin2">Admin Two</option><option value="unassigned">Unassigned</option><option value="unknown">Not Recorded</option></select></div>`;}
 function applyAdminFilterVisibility(){const sub=!isOwnerAdmin();document.body.classList.toggle("subadmin",sub);document.querySelectorAll(".admin-wise-filter").forEach(el=>{el.disabled=sub;el.value=adminFilterValue();const label=el.previousElementSibling;if(label&&label.tagName==="LABEL")label.style.display=sub?"none":"";const wrap=el.closest(".admin-filter-wrap");if(wrap)wrap.style.display=sub?"none":"";const parent=el.parentElement;if(parent&&parent.id==="ordersAdminFilter")parent.style.display=sub?"none":"";});document.querySelectorAll("#cancelledAdminSelect").forEach(el=>{if(sub){el.style.display="none";if(el.previousElementSibling?.tagName==="LABEL")el.previousElementSibling.style.display="none";}else{el.style.display="";if(el.previousElementSibling?.tagName==="LABEL")el.previousElementSibling.style.display="";}});}
-function setAdminFilter(value){window.activeAdminFilter=isOwnerAdmin()?value:currentAdminRole;applyAdminFilterVisibility();if(document.getElementById('activeFolder')?.style.display!=='none'||document.getElementById('cancelledFolder')?.style.display!=='none')loadBookings(false);if(document.getElementById('monthlyReportResult'))document.getElementById('monthlyReportResult').innerHTML='';if(document.getElementById('pendingReportResult'))document.getElementById('pendingReportResult').innerHTML='';if(document.getElementById('yearlyReportResult'))document.getElementById('yearlyReportResult').innerHTML='';loadCustomerCRM();loadAdminFeedback();}
+function setAdminFilter(value){window.activeAdminFilter=isOwnerAdmin()?value:currentAdminRole;applyAdminFilterVisibility();if(document.getElementById('activeFolder')?.style.display!=='none'||document.getElementById('cancelledFolder')?.style.display!=='none')loadBookings(false);const calMonth=document.getElementById('bookingCalendarMonth');if(calMonth?.value)renderBookingCalendar();if(document.getElementById('monthlyReportResult'))document.getElementById('monthlyReportResult').innerHTML='';if(document.getElementById('pendingReportResult'))document.getElementById('pendingReportResult').innerHTML='';if(document.getElementById('yearlyReportResult'))document.getElementById('yearlyReportResult').innerHTML='';loadCustomerCRM();loadAdminFeedback();}
 function assignmentRole(b){const uid=String(b?.["Assigned Admin UID"]||"").trim();const role=String(b?.["Assigned Admin Role"]||"").toLowerCase();return !uid?"unassigned":(["owner","admin1","admin2"].includes(role)?role:"unknown");}
 function assignmentName(b){const r=assignmentRole(b);return r==="owner"?"Main Admin":r==="admin1"?"Admin One":r==="admin2"?"Admin Two":r==="unassigned"?"Unassigned":"Not Recorded";}
 function filterRowsForAdmin(rows,filter=adminFilterValue()){if(!isOwnerAdmin())return rows.filter(x=>String((x.data||x)["Assigned Admin UID"]||"")===String(auth.currentUser?.uid||""));if(filter==="all")return rows;if(filter==="unknown")return rows.filter(x=>assignmentRole(x.data||x)==="unknown");return rows.filter(x=>assignmentRole(x.data||x)===filter);}
@@ -380,7 +381,10 @@ function updateRoleUI(user,profile){
   if(name)name.textContent=(profile&&profile.name)||adminRoleLabel();
   if(email)email.textContent=(user&&user.email)||"";
   if(badge){badge.textContent=isOwnerAdmin()?"👑 ADMIN":"👤 "+adminRoleLabel();badge.style.background=isOwnerAdmin()?"#7d365a":"#526477";}
-  window.activeAdminFilter=isOwnerAdmin()?(window.activeAdminFilter||"all"):currentAdminRole;applyAdminFilterVisibility();
+  window.activeAdminFilter=isOwnerAdmin()?(window.activeAdminFilter||"all"):currentAdminRole;
+  const calendarFilter=document.getElementById("calendarAdminFilter");
+  if(calendarFilter&&!calendarFilter.innerHTML.trim())calendarFilter.innerHTML=adminFilterControl("calendarAdminSelect");
+  applyAdminFilterVisibility();
 }
 
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
@@ -633,7 +637,8 @@ function renderBookingCalendar(){
   const days=new Date(year,monthNo,0).getDate();
   const offset=first.getDay();
   const byDay={};
-  (bookingCache||[]).forEach(item=>{
+  const calendarRows=filterRowsForAdmin(bookingCache||[]);
+  calendarRows.forEach(item=>{
     const b=item.data||{};
     const status=b["Booking Status"]||b.Status||"Pending";
     if(status==="Cancelled")return;
@@ -641,7 +646,7 @@ function renderBookingCalendar(){
     if(!date||date.getFullYear()!==year||date.getMonth()!==monthNo-1)return;
     const day=date.getDate();
     (byDay[day]||(byDay[day]=[])).push({
-      name:bookingName(b),phone:bookingPhone(b),event:bookingEvent(b),
+      name:bookingName(b),phone:bookingPhone(b),event:bookingEvent(b),admin:assignmentName(b),
       date:String(b["Event Date"]||b["Event date"]||b.date||""),
       status,total:bookingTotalAmount(b),
       paid:Number(b["Advance Amount"]||0),
@@ -650,7 +655,7 @@ function renderBookingCalendar(){
   });
   const busyDays=Object.values(byDay).filter(a=>a.length>1).length;
   const total=Object.values(byDay).reduce((n,a)=>n+a.length,0);
-  summary.innerHTML=`<p>या महिन्यातील Active Bookings: <b>${total}</b> · कार्यक्रम असलेले दिवस: <b>${Object.keys(byDay).length}</b> · <b style="color:#b42318">एकाच दिवशी अनेक Booking: ${busyDays}</b></p>`;
+  summary.innerHTML=`<p>Admin: <b>${esc(adminFilterLabel())}</b> · या महिन्यातील Active Bookings: <b>${total}</b> · कार्यक्रम असलेले दिवस: <b>${Object.keys(byDay).length}</b> · <b style="color:#b42318">एकाच दिवशी अनेक Booking: ${busyDays}</b></p>`;
   const names=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   let html=names.map(n=>`<div style="text-align:center;font-weight:bold;font-size:12px;padding:5px 0">${n}</div>`).join("");
   for(let i=0;i<offset;i++)html+='<div></div>';
@@ -668,7 +673,7 @@ function showBookingCalendarDay(day){
   const items=(window.bookingCalendarData||{})[day]||[];
   const box=document.getElementById("bookingCalendarDetails");
   if(!items.length){box.innerHTML=`<p>${day} तारखेला Booking नाही.</p>`;return;}
-  box.innerHTML=`<h3>📅 ${day} · ${esc(window.bookingCalendarMonthLabel||"")}</h3>`+items.map((x,i)=>`<div class="card" style="padding:10px;margin:8px 0"><b>${i+1}. ${esc(x.name)}</b><p>📱 ${esc(x.phone||"-")} · 🎉 ${esc(x.event||"-")}</p><p>💰 Total ₹${money(x.total)} · Paid ₹${money(x.paid)} · Remaining ₹${money(x.remaining)}</p><small>Status: ${esc(x.status)}</small></div>`).join("");
+  box.innerHTML=`<h3>📅 ${day} · ${esc(window.bookingCalendarMonthLabel||"")}</h3>`+items.map((x,i)=>`<div class="card" style="padding:10px;margin:8px 0"><b>${i+1}. ${esc(x.name)}</b><p>📱 ${esc(x.phone||"-")} · 🎉 ${esc(x.event||"-")}</p><p>💰 Total ₹${money(x.total)} · Paid ₹${money(x.paid)} · Remaining ₹${money(x.remaining)}</p><small>Accepted By: ${esc(x.admin||"Not Recorded")} · Status: ${esc(x.status)}</small></div>`).join("");
 }
 function generateMonthlyReport(){
   const month=document.getElementById("reportMonth").value;
@@ -1551,8 +1556,7 @@ async function loadAdminFeedback(){
     if(!isOwnerAdmin()) rows=rows.filter(x=>feedbackBookingIds.has(String(x.bookingId||x.bookingID||x.linkedBookingId||"")));
     else if(adminFilterValue()!=="all") rows=rows.filter(x=>{const id=String(x.bookingId||x.bookingID||x.linkedBookingId||"");const b=bookingCache.find(y=>String(y.id)===id)?.data;return b?assignmentRole(b)===adminFilterValue():adminFilterValue()==="unassigned";});
     rows.sort((a,b)=>{const t=x=>x.createdAt&&x.createdAt.toMillis?x.createdAt.toMillis():0;return t(b)-t(a);});
-    if(!rows.length){area.innerHTML="<p>No customer feedback yet.</p>";generateAdminWisePerformanceReport();return;}
-    generateAdminWisePerformanceReport();
+    if(!rows.length){area.innerHTML="<p>No customer feedback yet.</p>";return;}
     area.innerHTML=rows.map(x=>`<div class="card" style="margin:8px 0"><b>${esc(x.customerName||"Customer")}</b> · ${"★".repeat(Math.max(0,Math.min(5,Number(x.rating)||0)))}<p>${esc(x.review||"")}</p><small>${esc(x.customerPhone||"")} · ${esc(x.status||"New")} · Admin: ${esc((bookingCache.find(b=>String(b.id)===String(x.bookingId||x.bookingID||x.linkedBookingId||""))||{}).data?assignmentName((bookingCache.find(b=>String(b.id)===String(x.bookingId||x.bookingID||x.linkedBookingId||""))||{}).data):"Unassigned Review")}</small></div>`).join("");
   }catch(error){area.textContent="Could not load feedback: "+error.message;}
 }
@@ -1640,4 +1644,4 @@ async function rejectPayment(paymentId){
 }
 </script>
 </body>
-  </html>
+</html>
