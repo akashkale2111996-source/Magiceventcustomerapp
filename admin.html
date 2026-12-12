@@ -190,12 +190,14 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
     </div>
     <section id="activeFolder" class="folder-panel" style="display:none">
       <h2>📦 Orders</h2>
+      <div id="ordersAdminFilter"><label for="ordersAdminSelect">Admin नुसार Filter</label><select id="ordersAdminSelect" class="admin-wise-filter" onchange="setAdminFilter(this.value)"><option value="all">All Admins</option><option value="owner">Main Admin</option><option value="admin1">Admin One</option><option value="admin2">Admin Two</option><option value="unassigned">Unassigned</option><option value="unknown">Not Recorded</option></select></div>
       <button class="btn-secondary" onclick="closeBookingFolders()">← Back to Folders</button>
       <input id="activeBookingSearch" type="search" placeholder="🔍 नाव, मोबाईल किंवा Event शोधा..." oninput="filterBookingCards('bookingList','activeBookingSearch')" style="width:100%;padding:12px;border:1px solid #d8bdcb;border-radius:10px;margin:10px 0">
       <div id="bookingList"></div>
     </section>
     <section id="cancelledFolder" class="folder-panel" style="display:none">
       <h2>❌ Cancelled Bookings</h2>
+      <label for="cancelledAdminSelect">Admin नुसार Filter</label><select id="cancelledAdminSelect" class="admin-wise-filter" onchange="setAdminFilter(this.value)"><option value="all">All Admins</option><option value="owner">Main Admin</option><option value="admin1">Admin One</option><option value="admin2">Admin Two</option><option value="unassigned">Unassigned</option><option value="unknown">Not Recorded</option></select>
       <button class="btn-secondary" onclick="closeBookingFolders()">← Back to Folders</button>
       <input id="cancelledBookingSearch" type="search" placeholder="🔍 नाव, मोबाईल किंवा Event शोधा..." oninput="filterBookingCards('cancelledBookingList','cancelledBookingSearch')" style="width:100%;padding:12px;border:1px solid #d8bdcb;border-radius:10px;margin:10px 0">
       <div id="cancelledBookingList"></div>
@@ -222,18 +224,9 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       <p style="font-size:13px;color:#8c747f">पुढील 7 दिवसांत होणारे Active कार्यक्रम</p>
       <div id="upcomingEventsList"></div>
     </div>
-    <div class="card" id="adminWiseReportCard" style="border:1px solid #e6cbd8;background:#fffafc">
-      <h2>👥 Admin Wise Reports & Orders</h2>
-      <label for="adminReportFilter">Select Admin</label>
-      <select id="adminReportFilter" onchange="refreshAdminWiseViews()">
-        <option value="all">All Admins</option><option value="owner">Main Admin</option><option value="admin1">Admin One</option><option value="admin2">Admin Two</option><option value="unassigned">Unassigned</option>
-      </select>
-      <div id="adminWisePerformanceResult"><p class="small">Admin Wise Performance पाहण्यासाठी Refresh दाबा.</p></div>
-      <button type="button" onclick="generateAdminWisePerformanceReport()">📊 View Admin Wise Performance</button>
-      <button type="button" onclick="printAdminWisePerformanceReport()">📄 Admin Wise PDF</button>
-    </div>
     <div class="card" id="monthlyReportCard">
       <h2>📊 Monthly Business Report</h2>
+      <label for="monthlyAdminSelect">Admin नुसार Filter</label><select id="monthlyAdminSelect" class="admin-wise-filter" onchange="setAdminFilter(this.value)"><option value="all">All Admins</option><option value="owner">Main Admin</option><option value="admin1">Admin One</option><option value="admin2">Admin Two</option><option value="unassigned">Unassigned</option><option value="unknown">Not Recorded</option></select>
       <label for="reportMonth">Select Month</label>
       <input type="month" id="reportMonth">
       <label for="deletedBackupFiles">Import Deleted Booking JSON Backups</label>
@@ -245,6 +238,7 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
     </div>
     <div class="card" id="pendingReportCard">
       <h2>💰 Monthly Pending Payment Report</h2>
+      <label for="pendingAdminSelect">Admin नुसार Filter</label><select id="pendingAdminSelect" class="admin-wise-filter" onchange="setAdminFilter(this.value)"><option value="all">All Admins</option><option value="owner">Main Admin</option><option value="admin1">Admin One</option><option value="admin2">Admin Two</option><option value="unassigned">Unassigned</option><option value="unknown">Not Recorded</option></select>
       <label for="pendingReportMonth">Select Event Month</label>
       <input type="month" id="pendingReportMonth">
       <button type="button" onclick="generatePendingPaymentReport()">View Pending Payment Report</button>
@@ -252,6 +246,7 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
     </div>
     <div class="card" id="yearlyReportCard">
       <h2>📅 Yearly Business Report</h2>
+      <label for="yearlyAdminSelect">Admin नुसार Filter</label><select id="yearlyAdminSelect" class="admin-wise-filter" onchange="setAdminFilter(this.value)"><option value="all">All Admins</option><option value="owner">Main Admin</option><option value="admin1">Admin One</option><option value="admin2">Admin Two</option><option value="unassigned">Unassigned</option><option value="unknown">Not Recorded</option></select>
       <label for="reportYear">Select Year</label>
       <input type="number" id="reportYear" min="2020" max="2100" step="1">
       <button onclick="generateYearlyReport()">View Yearly Report</button>
@@ -263,6 +258,7 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       </summary>
       <div id="customerFeedbackCard" style="padding-top:18px">
         <h2>⭐ Customer Feedback & Reviews</h2>
+        <label for="feedbackAdminSelect">Admin नुसार Filter</label><select id="feedbackAdminSelect" class="admin-wise-filter" onchange="setAdminFilter(this.value)"><option value="all">All Admins</option><option value="owner">Main Admin</option><option value="admin1">Admin One</option><option value="admin2">Admin Two</option><option value="unassigned">Unassigned</option><option value="unknown">Not Recorded</option></select>
         <button type="button" onclick="loadAdminFeedback()">🔄 Refresh Feedback</button>
         <div id="adminFeedbackList"><p>Feedback will appear here.</p></div>
       </div>
@@ -307,6 +303,7 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       </summary>
       <div class="card" id="customerCrmCard" style="box-shadow:none;border:0;margin:0;padding:18px 14px">
         <h2>👥 Customer Data</h2>
+        <label for="customerAdminSelect">Admin नुसार Filter</label><select id="customerAdminSelect" class="admin-wise-filter" onchange="setAdminFilter(this.value)"><option value="all">All Admins</option><option value="owner">Main Admin</option><option value="admin1">Admin One</option><option value="admin2">Admin Two</option><option value="unassigned">Unassigned</option><option value="unknown">Not Recorded</option></select>
         <button type="button" onclick="loadCustomerCRM()">🔄 Refresh Customer Data</button>
         <div id="customerCrmSummary" class="small">ग्राहकांची माहिती पाहण्यासाठी Refresh दाबा.</div>
         <div id="customerCrmList"><p>ग्राहकांची माहिती येथे दिसेल.</p></div>
@@ -349,11 +346,14 @@ function isAdminTwo(){return currentAdminRole==="admin2";}
 function isStaffAdmin(){return isAdminOne()||isAdminTwo();}
 function isSubAdmin(){return isAdminOne()||isAdminTwo();}
 function adminRoleLabel(){return isOwnerAdmin()?"ADMIN":isAdminOne()?"ADMIN ONE":isAdminTwo()?"ADMIN TWO":"ADMIN ONE";}
-function adminFilterValue(){return isOwnerAdmin()?(document.getElementById("adminReportFilter")?.value||"all"):currentAdminRole;}
+function adminFilterLabel(){const v=adminFilterValue();return ({all:"All Admins",owner:"Main Admin",admin1:"Admin One",admin2:"Admin Two",unassigned:"Unassigned",unknown:"Not Recorded"})[v]||"All Admins";}
+function adminFilterValue(){return isOwnerAdmin()?(window.activeAdminFilter||"all"):currentAdminRole;}
+function adminFilterControl(id){return `<label for="${id}">Admin नुसार Filter</label><select id="${id}" class="admin-wise-filter" onchange="setAdminFilter(this.value)"><option value="all">All Admins</option><option value="owner">Main Admin</option><option value="admin1">Admin One</option><option value="admin2">Admin Two</option><option value="unassigned">Unassigned</option><option value="unknown">Not Recorded</option></select>`;}
+function setAdminFilter(value){window.activeAdminFilter=isOwnerAdmin()?value:currentAdminRole;document.querySelectorAll('.admin-wise-filter').forEach(el=>{el.value=window.activeAdminFilter;el.disabled=!isOwnerAdmin();});if(document.getElementById('activeFolder')?.style.display!=='none'||document.getElementById('cancelledFolder')?.style.display!=='none')loadBookings(false);if(document.getElementById('monthlyReportResult'))document.getElementById('monthlyReportResult').innerHTML='';if(document.getElementById('pendingReportResult'))document.getElementById('pendingReportResult').innerHTML='';if(document.getElementById('yearlyReportResult'))document.getElementById('yearlyReportResult').innerHTML='';loadCustomerCRM();loadAdminFeedback();}
 function assignmentRole(b){const uid=String(b?.["Assigned Admin UID"]||"").trim();const role=String(b?.["Assigned Admin Role"]||"").toLowerCase();return !uid?"unassigned":(["owner","admin1","admin2"].includes(role)?role:"unknown");}
 function assignmentName(b){const r=assignmentRole(b);return r==="owner"?"Main Admin":r==="admin1"?"Admin One":r==="admin2"?"Admin Two":r==="unassigned"?"Unassigned":"Not Recorded";}
 function filterRowsForAdmin(rows,filter=adminFilterValue()){if(!isOwnerAdmin())return rows.filter(x=>String((x.data||x)["Assigned Admin UID"]||"")===String(auth.currentUser?.uid||""));if(filter==="all")return rows;if(filter==="unknown")return rows.filter(x=>assignmentRole(x.data||x)==="unknown");return rows.filter(x=>assignmentRole(x.data||x)===filter);}
-function refreshAdminWiseViews(){generateAdminWisePerformanceReport();if(document.getElementById("monthlyReportResult")?.innerHTML)generateMonthlyReport();if(document.getElementById("pendingReportResult")?.innerHTML)generatePendingPaymentReport();if(document.getElementById("yearlyReportResult")?.innerHTML)generateYearlyReport();loadCustomerCRM();}
+function refreshAdminWiseViews(){setAdminFilter(adminFilterValue());}
 
 function updateRoleUI(user,profile){
   const badge=document.getElementById("adminRoleBadge");
@@ -362,7 +362,7 @@ function updateRoleUI(user,profile){
   if(name)name.textContent=(profile&&profile.name)||adminRoleLabel();
   if(email)email.textContent=(user&&user.email)||"";
   if(badge){badge.textContent=isOwnerAdmin()?"👑 ADMIN":"👤 "+adminRoleLabel();badge.style.background=isOwnerAdmin()?"#7d365a":"#526477";}
-  const filter=document.getElementById("adminReportFilter");if(filter){filter.disabled=!isOwnerAdmin();if(!isOwnerAdmin())filter.value=currentAdminRole;}
+  window.activeAdminFilter=isOwnerAdmin()?(window.activeAdminFilter||"all"):currentAdminRole;document.querySelectorAll(".admin-wise-filter").forEach(filter=>{filter.disabled=!isOwnerAdmin();filter.value=window.activeAdminFilter;});
 }
 
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
@@ -659,10 +659,10 @@ function generateMonthlyReport(){
   let collected=0, paymentCount=0;
   const paymentRows=[];
   const archived=getDeletedBookingBackups();
-  const activeIds=new Set(bookingCache.map(x=>String(x.id)));
+  const activeIds=new Set(filterRowsForAdmin(bookingCache).map(x=>String(x.id)));
   const allRecords=[
-    ...bookingCache.map(x=>({id:String(x.id),data:x.data||{},archived:false})),
-    ...archived.filter(x=>!activeIds.has(String(x.bookingId))).map(x=>({id:String(x.bookingId),data:x.booking||{},archived:true}))
+    ...filterRowsForAdmin(bookingCache).map(x=>({id:String(x.id),data:x.data||{},archived:false})),
+    ...filterRowsForAdmin(archived.filter(x=>!activeIds.has(String(x.bookingId))).map(x=>({id:String(x.bookingId),data:x.booking||{}}))).map(x=>({...x,archived:true}))
   ];
   allRecords.forEach(x=>{
     const b=x.data||{}, history=Array.isArray(b["Payment History"])?b["Payment History"]:[];
@@ -680,7 +680,7 @@ function generateMonthlyReport(){
   const cancelled=monthBookings.filter(x=>(x.data["Booking Status"]||x.data.Status||"Pending")==="Cancelled").length;
   const fmt=n=>"₹"+money(n);
   box.innerHTML=`<div class="card"><p><b>Bookings created/event month:</b> ${monthBookings.length}</p><p><b>Cancelled bookings:</b> ${cancelled}</p><p><b>Total booking value:</b> ${fmt(bookingValue)}</p><p><b>Payments received this month:</b> ${fmt(collected)} (${paymentCount} entries)</p><p><b>Remaining amount on this month's bookings:</b> ${fmt(remaining)}</p><p><b>Deleted booking backups included:</b> ${archived.length}</p><button onclick="printMonthlyReport()">📄 Print / Save Monthly PDF</button></div>`;
-  window.currentMonthlyReport={month,monthBookings,collected,paymentCount,bookingValue,remaining,cancelled,paymentRows};
+  window.currentMonthlyReport={month,monthBookings,collected,paymentCount,bookingValue,remaining,cancelled,paymentRows,adminLabel:adminFilterLabel()};
 }
 function printMonthlyReport(){
   const r=window.currentMonthlyReport;
@@ -690,7 +690,7 @@ function printMonthlyReport(){
   const rows=r.paymentRows.map((p,i)=>`<tr><td>${i+1}</td><td>${safe(p.date.toLocaleDateString("en-IN"))}</td><td>${safe(p.customer)}</td><td>${safe(p.phone)}</td><td>${safe(p.event)}</td><td>₹${money(p.amount)}</td><td>${safe(p.method)}</td><td>${safe(p.note)}${p.archived?" (Deleted booking backup)":""}</td></tr>`).join("");
   const w=window.open("","_blank");
   if(!w){alert("Allow pop-ups to open the PDF report.");return;}
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Monthly Business Report</title><style>body{font-family:Arial;padding:22px;color:#39252f}h1,h2{color:#7d365a}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #ccc;padding:7px;text-align:left;font-size:11px}th{background:#f6e8ef}.summary{line-height:1.8}@media print{button{display:none}}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Monthly Business Report - ${safe(title)}</h2><div class="summary"><b>Bookings:</b> ${r.monthBookings.length}<br><b>Cancelled bookings:</b> ${r.cancelled}<br><b>Total booking value:</b> ₹${money(r.bookingValue)}<br><b>Payments received this month:</b> ₹${money(r.collected)} (${r.paymentCount} entries)<br><b>Remaining on this month's bookings:</b> ₹${money(r.remaining)}<br><b>Deleted booking backups included:</b> ${getDeletedBookingBackups().length}</div><h2>Payments Received</h2><table><thead><tr><th>No.</th><th>Date</th><th>Customer</th><th>Mobile</th><th>Event</th><th>Amount</th><th>Method</th><th>Note</th></tr></thead><tbody>${rows||'<tr><td colspan="8">No payment entries recorded for this month</td></tr>'}</tbody></table><p><small>Generated on ${safe(new Date().toLocaleString("en-IN"))}</small></p><button onclick="window.print()">Print / Save as PDF</button><script>setTimeout(()=>window.print(),500)<\/script></body></html>`);
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Monthly Business Report</title><style>body{font-family:Arial;padding:22px;color:#39252f}h1,h2{color:#7d365a}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #ccc;padding:7px;text-align:left;font-size:11px}th{background:#f6e8ef}.summary{line-height:1.8}@media print{button{display:none}}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Monthly Business Report - ${safe(title)}</h2><p><b>Admin:</b> ${safe(r.adminLabel||"All Admins")}</p><div class="summary"><b>Bookings:</b> ${r.monthBookings.length}<br><b>Cancelled bookings:</b> ${r.cancelled}<br><b>Total booking value:</b> ₹${money(r.bookingValue)}<br><b>Payments received this month:</b> ₹${money(r.collected)} (${r.paymentCount} entries)<br><b>Remaining on this month's bookings:</b> ₹${money(r.remaining)}<br><b>Deleted booking backups included:</b> ${getDeletedBookingBackups().length}</div><h2>Payments Received</h2><table><thead><tr><th>No.</th><th>Date</th><th>Customer</th><th>Mobile</th><th>Event</th><th>Amount</th><th>Method</th><th>Note</th></tr></thead><tbody>${rows||'<tr><td colspan="8">No payment entries recorded for this month</td></tr>'}</tbody></table><p><small>Generated on ${safe(new Date().toLocaleString("en-IN"))}</small></p><button onclick="window.print()">Print / Save as PDF</button><script>setTimeout(()=>window.print(),500)<\/script></body></html>`);
   w.document.close();
 }
 
@@ -718,7 +718,7 @@ function addBusinessExpense(){
   showProfitReport();
 }
 function getIncomeEntriesForPeriod(period){
-  const activeIds=new Set(bookingCache.map(x=>String(x.id)));
+  const activeIds=new Set(filterRowsForAdmin(bookingCache).map(x=>String(x.id)));
   const allRecords=[
     ...bookingCache.map(x=>({id:String(x.id),data:x.data||{}})),
     ...getDeletedBookingBackups().filter(x=>!activeIds.has(String(x.bookingId))).map(x=>({id:String(x.bookingId),data:x.booking||{}}))
@@ -782,7 +782,7 @@ function generatePendingPaymentReport(){
   const fmt=n=>"₹"+money(n);
   const html=rows.length?rows.map((r,i)=>`<div class="card" style="padding:10px;margin:8px 0"><b>${i+1}. ${esc(r.name)}</b><br>📱 ${esc(r.phone||"-")}<br>🎉 ${esc(r.event||"-")} · 📅 ${esc(r.date||"-")}<br>Total: ${fmt(r.total)} · Paid: ${fmt(r.paid)}<br><b style="color:#7d365a">Remaining: ${fmt(r.remaining)}</b></div>`).join(""):"<div class='card'>या महिन्यात बाकी पेमेंट असलेली Booking नाही.</div>";
   box.innerHTML=`<div class="card"><b>${esc(monthLabel)}</b><p>Pending Bookings: <b>${rows.length}</b></p><p>Total Booking Amount: <b>${fmt(sum("total"))}</b></p><p>Amount Received: <b>${fmt(sum("paid"))}</b></p><p>💰 Total Remaining: <b>${fmt(sum("remaining"))}</b></p><button type="button" onclick="printPendingPaymentReport()">📄 Print / Save PDF</button></div>${html}`;
-  window.currentPendingPaymentReport={monthLabel,rows,total:sum("total"),paid:sum("paid"),remaining:sum("remaining")};
+  window.currentPendingPaymentReport={monthLabel,rows,total:sum("total"),paid:sum("paid"),remaining:sum("remaining"),adminLabel:adminFilterLabel()};
 }
 function printPendingPaymentReport(){
   const r=window.currentPendingPaymentReport;
@@ -790,7 +790,7 @@ function printPendingPaymentReport(){
   const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const rows=r.rows.map((x,i)=>`<tr><td>${i+1}</td><td>${safe(x.name)}</td><td>${safe(x.phone)}</td><td>${safe(x.event)}</td><td>${safe(x.date)}</td><td>₹${money(x.total)}</td><td>₹${money(x.paid)}</td><td>₹${money(x.remaining)}</td></tr>`).join("");
   const w=window.open("","_blank");if(!w){alert("Allow pop-ups to open the PDF report.");return;}
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pending Payment Report</title><style>body{font-family:Arial;padding:20px;color:#39252f}h1,h2{color:#7d365a}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:7px;font-size:11px;text-align:left}th{background:#f6e8ef}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Pending Payment Report - ${safe(r.monthLabel)}</h2><p>Bookings: ${r.rows.length} | Total: ₹${money(r.total)} | Paid: ₹${money(r.paid)} | Remaining: ₹${money(r.remaining)}</p><table><tr><th>No.</th><th>Customer</th><th>Mobile</th><th>Event</th><th>Date</th><th>Total</th><th>Paid</th><th>Remaining</th></tr>${rows}</table><button onclick="window.print()">Print / Save PDF</button></body></html>`);
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pending Payment Report</title><style>body{font-family:Arial;padding:20px;color:#39252f}h1,h2{color:#7d365a}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:7px;font-size:11px;text-align:left}th{background:#f6e8ef}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Pending Payment Report - ${safe(r.monthLabel)}</h2><p><b>Admin:</b> ${safe(r.adminLabel||"All Admins")}</p><p>Bookings: ${r.rows.length} | Total: ₹${money(r.total)} | Paid: ₹${money(r.paid)} | Remaining: ₹${money(r.remaining)}</p><table><tr><th>No.</th><th>Customer</th><th>Mobile</th><th>Event</th><th>Date</th><th>Total</th><th>Paid</th><th>Remaining</th></tr>${rows}</table><button onclick="window.print()">Print / Save PDF</button></body></html>`);
   w.document.close();
 }
 function generateYearlyReport(){
@@ -804,10 +804,10 @@ function generateYearlyReport(){
     return inYear(d);
   });
   const archived=getDeletedBookingBackups();
-  const activeIds=new Set(bookingCache.map(x=>String(x.id)));
+  const activeIds=new Set(filterRowsForAdmin(bookingCache).map(x=>String(x.id)));
   const allRecords=[
-    ...bookingCache.map(x=>({id:String(x.id),data:x.data||{},archived:false})),
-    ...archived.filter(x=>!activeIds.has(String(x.bookingId))).map(x=>({id:String(x.bookingId),data:x.booking||{},archived:true}))
+    ...filterRowsForAdmin(bookingCache).map(x=>({id:String(x.id),data:x.data||{},archived:false})),
+    ...filterRowsForAdmin(archived.filter(x=>!activeIds.has(String(x.bookingId))).map(x=>({id:String(x.bookingId),data:x.booking||{}}))).map(x=>({...x,archived:true}))
   ];
   let collected=0,paymentCount=0;
   const paymentRows=[];
@@ -826,7 +826,7 @@ function generateYearlyReport(){
   const remaining=yearBookings.reduce((s,x)=>s+Number((x.data||{})["Remaining Amount"]||0),0);
   const cancelled=yearBookings.filter(x=>(x.data["Booking Status"]||x.data.Status||"Pending")==="Cancelled").length;
   box.innerHTML=`<div class="card"><p><b>Bookings:</b> ${yearBookings.length}</p><p><b>Cancelled bookings:</b> ${cancelled}</p><p><b>Total booking value:</b> ₹${money(bookingValue)}</p><p><b>Payments received during ${year}:</b> ₹${money(collected)} (${paymentCount} entries)</p><p><b>Remaining on ${year} bookings:</b> ₹${money(remaining)}</p><p><b>Deleted booking backups available:</b> ${archived.length}</p><button onclick="printYearlyReport()">📄 Print / Save Yearly PDF</button></div>`;
-  window.currentYearlyReport={year,yearBookings,collected,paymentCount,bookingValue,remaining,cancelled,paymentRows,archivedCount:archived.length};
+  window.currentYearlyReport={year,yearBookings,collected,paymentCount,bookingValue,remaining,cancelled,paymentRows,archivedCount:archived.length,adminLabel:adminFilterLabel()};
 }
 function printYearlyReport(){
   const r=window.currentYearlyReport;
@@ -835,7 +835,7 @@ function printYearlyReport(){
   const rows=r.paymentRows.map((p,i)=>`<tr><td>${i+1}</td><td>${safe(p.date.toLocaleDateString("en-IN"))}</td><td>${safe(p.customer)}</td><td>${safe(p.phone)}</td><td>${safe(p.event)}</td><td>₹${money(p.amount)}</td><td>${safe(p.method)}</td><td>${safe(p.note)}${p.archived?" (Deleted booking backup)":""}</td></tr>`).join("");
   const w=window.open("","_blank");
   if(!w){alert("Allow pop-ups to open the yearly report.");return;}
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Yearly Business Report</title><style>body{font-family:Arial;padding:22px;color:#39252f}h1,h2{color:#7d365a}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #ccc;padding:7px;text-align:left;font-size:11px}th{background:#f6e8ef}.summary{line-height:1.8}@media print{button{display:none}}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Yearly Business Report - ${r.year}</h2><div class="summary"><b>Bookings:</b> ${r.yearBookings.length}<br><b>Cancelled bookings:</b> ${r.cancelled}<br><b>Total booking value:</b> ₹${money(r.bookingValue)}<br><b>Payments received:</b> ₹${money(r.collected)} (${r.paymentCount} entries)<br><b>Remaining on yearly bookings:</b> ₹${money(r.remaining)}<br><b>Deleted booking backups available:</b> ${r.archivedCount}</div><h2>Payments Received</h2><table><thead><tr><th>No.</th><th>Date</th><th>Customer</th><th>Mobile</th><th>Event</th><th>Amount</th><th>Method</th><th>Note</th></tr></thead><tbody>${rows||'<tr><td colspan="8">No payment entries recorded for this year</td></tr>'}</tbody></table><p><small>Generated on ${safe(new Date().toLocaleString("en-IN"))}</small></p><button onclick="window.print()">Print / Save as PDF</button><script>setTimeout(()=>window.print(),500)<\/script></body></html>`);
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Yearly Business Report</title><style>body{font-family:Arial;padding:22px;color:#39252f}h1,h2{color:#7d365a}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #ccc;padding:7px;text-align:left;font-size:11px}th{background:#f6e8ef}.summary{line-height:1.8}@media print{button{display:none}}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Yearly Business Report - ${r.year}</h2><p><b>Admin:</b> ${safe(r.adminLabel||"All Admins")}</p><div class="summary"><b>Bookings:</b> ${r.yearBookings.length}<br><b>Cancelled bookings:</b> ${r.cancelled}<br><b>Total booking value:</b> ₹${money(r.bookingValue)}<br><b>Payments received:</b> ₹${money(r.collected)} (${r.paymentCount} entries)<br><b>Remaining on yearly bookings:</b> ₹${money(r.remaining)}<br><b>Deleted booking backups available:</b> ${r.archivedCount}</div><h2>Payments Received</h2><table><thead><tr><th>No.</th><th>Date</th><th>Customer</th><th>Mobile</th><th>Event</th><th>Amount</th><th>Method</th><th>Note</th></tr></thead><tbody>${rows||'<tr><td colspan="8">No payment entries recorded for this year</td></tr>'}</tbody></table><p><small>Generated on ${safe(new Date().toLocaleString("en-IN"))}</small></p><button onclick="window.print()">Print / Save as PDF</button><script>setTimeout(()=>window.print(),500)<\/script></body></html>`);
   w.document.close();
 }
 
@@ -1193,7 +1193,7 @@ async function loadBookings(setupLiveListener=true){
     if(bookingCache.length===0){document.getElementById("activeCount").textContent="0";document.getElementById("cancelledCount").textContent="0";list.innerHTML="<div class='card'>No active bookings found.</div>";cancelledList.innerHTML="<div class='card'>No cancelled bookings.</div>";}
     else{
       list.innerHTML="";cancelledList.innerHTML="";
-      bookingCache.forEach(item=>{
+      filterRowsForAdmin(bookingCache).forEach(item=>{
         const doc={id:item.id,ref:item.ref,data:()=>item.data};
         const b=item.data,name=bookingName(b),phone=bookingPhone(b),event=bookingEvent(b),date=b["Event Date"]||b.date||"",location=b["Event Address"]||b.location||"",total=Number(b["Total Amount"]||0),advance=Number(b["Advance Amount"]||0),remaining=Number(b["Remaining Amount"]??(total-advance)),status=b["Booking Status"]||b.Status||"Pending";
         const card=document.createElement("div");card.className="card";card.dataset.search=[name,phone,event].join(" ").toLowerCase();
@@ -1395,8 +1395,8 @@ async function loadBookings(setupLiveListener=true){
         };
         if(status==="Cancelled"){cancelledList.appendChild(card);}else{list.appendChild(card);}
       });
-      document.getElementById("activeCount").textContent=bookingCache.filter(x=>(x.data["Booking Status"]||x.data.Status||"Pending")!=="Cancelled").length;
-      document.getElementById("cancelledCount").textContent=bookingCache.filter(x=>(x.data["Booking Status"]||x.data.Status||"Pending")==="Cancelled").length;
+      document.getElementById("activeCount").textContent=filterRowsForAdmin(bookingCache).filter(x=>(x.data["Booking Status"]||x.data.Status||"Pending")!=="Cancelled").length;
+      document.getElementById("cancelledCount").textContent=filterRowsForAdmin(bookingCache).filter(x=>(x.data["Booking Status"]||x.data.Status||"Pending")==="Cancelled").length;
       if(!cancelledList.children.length)cancelledList.innerHTML="<div class='card'>No cancelled bookings.</div>";
       if(!list.children.length)list.innerHTML="<div class='card'>No active bookings found.</div>";
     }
@@ -1532,17 +1532,6 @@ async function loadAdminFeedback(){
   }catch(error){area.textContent="Could not load feedback: "+error.message;}
 }
 
-function generateAdminWisePerformanceReport(){
- const box=document.getElementById("adminWisePerformanceResult");if(!box)return;
- const rows=filterRowsForAdmin(bookingCache);const groups={owner:[],admin1:[],admin2:[],unassigned:[],unknown:[]};
- rows.forEach(x=>groups[assignmentRole(x.data)].push(x));
- const keys=isOwnerAdmin()&&adminFilterValue()==="all"?["owner","admin1","admin2","unassigned","unknown"]:[adminFilterValue()];
- const title={owner:"Main Admin",admin1:"Admin One",admin2:"Admin Two",unassigned:"Unassigned",unknown:"Not Recorded"};
- const reviewRows=adminFeedbackCache.filter(f=>{const bid=String(f.bookingId||f.bookingID||f.linkedBookingId||"");const linked=bookingCache.find(b=>String(b.id)===bid);return linked?assignmentRole(linked.data)===adminFilterValue()||adminFilterValue()==="all":adminFilterValue()==="all"||adminFilterValue()==="unassigned";});
- const cards=keys.map(k=>{const list=groups[k]||[];const value=list.reduce((a,x)=>a+Number(x.data["Total Amount"]||0),0);const paid=list.reduce((a,x)=>a+Number(x.data["Advance Amount"]||0),0);const due=list.reduce((a,x)=>a+Number(x.data["Remaining Amount"]??(Number(x.data["Total Amount"]||0)-Number(x.data["Advance Amount"]||0))),0);const ids=new Set(list.map(x=>String(x.id)));const reviews=adminFeedbackCache.filter(f=>{const bid=String(f.bookingId||f.bookingID||f.linkedBookingId||"");const linked=bookingCache.find(b=>String(b.id)===bid);return linked?ids.has(String(linked.id)):k==="unassigned";});const ratings=reviews.map(x=>Number(x.rating)).filter(x=>x>0);const avg=ratings.length?(ratings.reduce((a,b)=>a+b,0)/ratings.length).toFixed(1):"N/A";return `<div class="card"><h3>${title[k]||"Not Recorded"}</h3><p>Bookings: <b>${list.length}</b></p><p>Booking Value: <b>₹${money(value)}</b></p><p>Payments Received: <b>₹${money(paid)}</b></p><p>Pending Amount: <b>₹${money(due)}</b></p><p>Customer Reviews: <b>${reviews.length}</b></p><p>Average Star Rating: <b>${avg}${avg!=="N/A"?" / 5":""}</b></p></div>`;}).join("");
- box.innerHTML=cards||"<p>No assigned bookings found.</p>";window.currentAdminPerformance={keys,groups,title};
-}
-function printAdminWisePerformanceReport(){const r=window.currentAdminPerformance;if(!r){generateAdminWisePerformanceReport();}const data=window.currentAdminPerformance;const rows=data.keys.map(k=>{const a=data.groups[k]||[];return `<tr><td>${esc(data.title[k]||k)}</td><td>${a.length}</td><td>₹${money(a.reduce((s,x)=>s+Number(x.data["Total Amount"]||0),0))}</td><td>₹${money(a.reduce((s,x)=>s+Number(x.data["Advance Amount"]||0),0))}</td><td>₹${money(a.reduce((s,x)=>s+Number(x.data["Remaining Amount"]||0),0))}</td></tr>`;}).join("");const w=window.open("","_blank");if(!w){alert("Allow pop-ups to print PDF.");return;}w.document.write(`<html><head><meta charset="utf-8"><title>Admin Wise Performance</title><style>body{font-family:Arial;padding:20px;color:#39252f}h1{color:#7d365a}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:9px;text-align:left}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Admin Wise Performance Report</h2><table><tr><th>Admin</th><th>Bookings</th><th>Booking Value</th><th>Paid</th><th>Pending</th></tr>${rows}</table><button onclick="window.print()">Print / Save PDF</button><script>setTimeout(()=>window.print(),400)<\/script></body></html>`);w.document.close();}
 
 async function loadPendingPayments(){
   const box=document.getElementById("pendingPayments");box.innerHTML="⏳ Loading pending payments...";
@@ -1626,4 +1615,4 @@ async function rejectPayment(paymentId){
 }
 </script>
 </body>
-  </html>
+</html>
