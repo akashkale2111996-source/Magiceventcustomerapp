@@ -190,6 +190,15 @@ body.subadmin label[for="customerAdminSelect"]{display:none!important}
       </div>
       <p class="small">Summary from current Firestore bookings. Detailed monthly/yearly reports remain below.</p>
     </div>
+    <div class="card" id="backupRestoreCard" style="margin:12px 0;border:1px solid #d8bdcb;background:#fffafd">
+      <h2>🛡️ Data Backup &amp; Restore</h2>
+      <p class="small">Bookings, Payments, Customers, Feedback आणि Gallery यांचा बॅकअप मोबाईलमध्ये डाउनलोड करा.</p>
+      <button type="button" onclick="downloadFullBackup()">⬇️ Download Full Backup</button>
+      <label for="fullBackupRestoreFile" style="display:block;margin-top:12px">Restore Backup JSON File</label>
+      <input type="file" id="fullBackupRestoreFile" accept=".json,application/json" style="width:100%;padding:9px">
+      <button type="button" class="btn-secondary" onclick="restoreFullBackup()">♻️ Restore Backup</button>
+      <p id="fullBackupStatus" class="small" role="status" aria-live="polite">Restore केल्यावर जुन्या नोंदी merge होतील; सध्याच्या नोंदी delete होणार नाहीत.</p>
+    </div>
     <button onclick="loadBookings()">🔄 Refresh Bookings</button>
 
 
@@ -385,6 +394,7 @@ function updateRoleUI(user,profile){
   const calendarFilter=document.getElementById("calendarAdminFilter");
   if(calendarFilter&&!calendarFilter.innerHTML.trim())calendarFilter.innerHTML=adminFilterControl("calendarAdminSelect");
   applyAdminFilterVisibility();
+  const backupCard=document.getElementById("backupRestoreCard");if(backupCard)backupCard.style.display=isOwnerAdmin()?"block":"none";
 }
 
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
@@ -489,6 +499,76 @@ auth.onAuthStateChanged(async user=>{
   const msg=document.getElementById("loginMsg");
   if(msg)msg.textContent="Firebase Auth Error: "+(error.code||"")+" "+(error.message||"");
 });
+const FULL_BACKUP_COLLECTIONS=["Bookings","PendingPayments","Customers","Feedback","Gallery"];
+function setFullBackupStatus(message,isError=false){const el=document.getElementById("fullBackupStatus");if(el){el.textContent=message;el.style.color=isError?"#b42318":"#526477";}}
+function encodeBackupValue(value){
+  if(value instanceof firebase.firestore.Timestamp)return {__magicType:"Timestamp",seconds:value.seconds,nanoseconds:value.nanoseconds};
+  if(value instanceof firebase.firestore.GeoPoint)return {__magicType:"GeoPoint",latitude:value.latitude,longitude:value.longitude};
+  if(Array.isArray(value))return value.map(encodeBackupValue);
+  if(value&&typeof value==="object"){const out={};Object.keys(value).forEach(k=>{out[k]=encodeBackupValue(value[k]);});return out;}
+  return value;
+}
+function decodeBackupValue(value){
+  if(Array.isArray(value))return value.map(decodeBackupValue);
+  if(value&&typeof value==="object"){
+    if(value.__magicType==="Timestamp")return new firebase.firestore.Timestamp(Number(value.seconds),Number(value.nanoseconds||0));
+    if(value.__magicType==="GeoPoint")return new firebase.firestore.GeoPoint(Number(value.latitude),Number(value.longitude));
+    const out={};Object.keys(value).forEach(k=>{out[k]=decodeBackupValue(value[k]);});return out;
+  }
+  return value;
+}
+async function downloadFullBackup(){
+  if(!auth.currentUser||!isOwnerAdmin()){alert("Full Backup फक्त Main Admin घेऊ शकतो.");return;}
+  const btn=document.querySelector('#backupRestoreCard button[onclick="downloadFullBackup()"]');
+  try{
+    if(btn){btn.disabled=true;btn.textContent="Backup तयार होत आहे...";}
+    const collections={};let total=0;
+    for(const name of FULL_BACKUP_COLLECTIONS){
+      const snap=await db.collection(name).get();
+      collections[name]=snap.docs.map(doc=>({id:doc.id,data:encodeBackupValue(doc.data())}));total+=snap.size;
+    }
+    const backup={app:"Magic Events & Decorators Admin",projectId:firebaseConfig.projectId,backupVersion:1,createdAt:new Date().toISOString(),createdBy:auth.currentUser.email||"Main Admin",collections,deletedBookingBackups:getDeletedBookingBackups()};
+    const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob);const a=document.createElement("a");
+    a.href=url;a.download="Magic_Events_Full_Backup_"+new Date().toISOString().replace(/[:.]/g,"-").slice(0,19)+".json";
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+    setFullBackupStatus("Backup तयार झाला. एकूण "+total+" नोंदी डाउनलोड झाल्या. मोबाईलच्या Downloads फोल्डरमध्ये फाईल तपासा.");
+  }catch(error){console.error(error);setFullBackupStatus("Backup अयशस्वी: "+(error.message||error),true);alert("Backup तयार झाला नाही. Firestore Rules / Internet तपासा.\n"+(error.message||error));}
+  finally{if(btn){btn.disabled=false;btn.textContent="⬇️ Download Full Backup";}}
+}
+async function restoreFullBackup(){
+  if(!auth.currentUser||!isOwnerAdmin()){alert("Restore फक्त Main Admin करू शकतो.");return;}
+  const input=document.getElementById("fullBackupRestoreFile"),file=input?.files?.[0];
+  if(!file){alert("आधी Backup JSON फाईल निवडा.");return;}
+  if(file.size>20*1024*1024){alert("ही फाईल 20 MB पेक्षा मोठी आहे. मोठ्या Backup साठी वेगळी पद्धत वापरावी लागेल.");return;}
+  try{
+    const backup=JSON.parse(await file.text());
+    if(backup.app!=="Magic Events & Decorators Admin"||backup.projectId!==firebaseConfig.projectId||backup.backupVersion!==1||!backup.collections){throw new Error("ही योग्य Magic Events Backup फाईल नाही किंवा ती दुसऱ्या Firebase Project ची आहे.");}
+    const counts=FULL_BACKUP_COLLECTIONS.reduce((n,c)=>n+((backup.collections[c]||[]).length),0);
+    if(!counts){throw new Error("या Backup मध्ये Restore करण्यासाठी नोंदी नाहीत.");}
+    const ok=confirm("या Backup मधील "+counts+" नोंदी Restore करायच्या?\n\nमाहिती merge होईल. आधीच्या नोंदी delete किंवा overwrite केल्या जाणार नाहीत; समान Document ID असल्यास Backup मधील fields merge होतील.");
+    if(!ok)return;
+    const btn=document.querySelector('#backupRestoreCard button[onclick="restoreFullBackup()"]');if(btn){btn.disabled=true;btn.textContent="Restore सुरू आहे...";}
+    let restored=0;
+    for(const name of FULL_BACKUP_COLLECTIONS){
+      const docs=backup.collections[name]||[];
+      for(let i=0;i<docs.length;i+=400){
+        const batch=db.batch();
+        docs.slice(i,i+400).forEach(item=>{
+          if(!item||typeof item.id!=="string"||!item.id||!item.data||typeof item.data!=="object")throw new Error("Backup मधील document माहिती चुकीची आहे.");
+          batch.set(db.collection(name).doc(item.id),decodeBackupValue(item.data),{merge:true});
+        });
+        await batch.commit();restored+=Math.min(400,docs.length-i);
+      }
+    }
+    if(Array.isArray(backup.deletedBookingBackups))localStorage.setItem("magicDeletedBookingBackups",JSON.stringify(backup.deletedBookingBackups));
+    setFullBackupStatus("Restore पूर्ण झाले. "+restored+" नोंदी merge झाल्या. Orders आणि Reports Refresh करा.");
+    alert("Restore पूर्ण झाले! "+restored+" नोंदी परत आणल्या.");
+    loadBookings();loadPendingPayments();loadCustomerCRM();loadAdminFeedback();
+  }catch(error){console.error(error);setFullBackupStatus("Restore अयशस्वी: "+(error.message||error),true);alert("Restore पूर्ण झाले नाही.\n"+(error.message||error));}
+  finally{const btn=document.querySelector('#backupRestoreCard button[onclick="restoreFullBackup()"]');if(btn){btn.disabled=false;btn.textContent="♻️ Restore Backup";}}
+}
+
 function showDashboard(){
   document.getElementById("loginBox").style.display="none";
   document.getElementById("dashboard").style.display="block"; loadAdminGalleryItems(); loadAdminFeedback();
@@ -1604,44 +1684,4 @@ async function confirmPayment(paymentId){
   const select=document.getElementById("match-"+paymentId);
   const bookingId=select?select.value:"";
   if(!bookingId){alert("कृपया आधी योग्य ग्राहकाची Booking निवडा. Booking न निवडता पेमेंट Confirm होणार नाही.");return;}
-  const selected=bookingCache.find(item=>item.id===bookingId);
-  if(!selected){alert("Selected booking not found. Refresh and try again.");return;}
-  const b=selected.data;
-  const pSnap=await db.collection("PendingPayments").doc(paymentId).get();
-  if(!pSnap.exists){alert("Payment record not found.");return;}
-  const p=pSnap.data();
-  if(p.status!=="Pending"){alert("This payment is already processed.");loadPendingPayments();return;}
-  const amount=Number(p.amount||0);
-  if(!Number.isFinite(amount)||amount<=0){alert("Invalid payment amount.");return;}
-  const selectedPhone=bookingPhone(b),paymentPhone=String(p.customerPhone||"").trim();
-  const detail=`Payment customer: ${p.customerName||"-"} (${paymentPhone||"No mobile"})\nSelected booking: ${bookingName(b)} (${selectedPhone||"No mobile"})\nAmount: ₹${money(amount)}`;
-  if(!confirm(detail+"\n\nहीच योग्य Booking आहे याची खात्री आहे का? पेमेंट या Booking मध्ये जमा होईल."))return;
-  try{
-    await db.runTransaction(async transaction=>{
-      const paymentRef=db.collection("PendingPayments").doc(paymentId);
-      const bookingRef=db.collection("Bookings").doc(bookingId);
-      const [freshPayment,freshBooking]=await Promise.all([transaction.get(paymentRef),transaction.get(bookingRef)]);
-      if(!freshPayment.exists||freshPayment.data().status!=="Pending")throw new Error("Payment is no longer pending.");
-      if(!freshBooking.exists)throw new Error("Selected booking no longer exists.");
-      const freshP=freshPayment.data(),data=freshBooking.data(),freshAmount=Number(freshP.amount||0);
-      if(!isOwnerAdmin() && String(data["Assigned Admin UID"]||"")!==String(auth.currentUser.uid))throw new Error("ही Booking तुमच्या Admin account ला assign केलेली नाही.");
-      const total=Number(data["Total Amount"]||0),oldAdvance=Number(data["Advance Amount"]||0),newAdvance=oldAdvance+freshAmount;
-      if(!Number.isFinite(freshAmount)||freshAmount<=0)throw new Error("Invalid payment amount.");
-      if(total>0&&newAdvance>total)throw new Error("Payment exceeds this booking's remaining amount. Edit the booking total or choose the correct booking.");
-      const history=Array.isArray(data["Payment History"])?data["Payment History"]:[];
-      history.push({amount:freshAmount,date:freshP.date||new Date().toLocaleDateString("en-IN"),method:freshP.method||"-",note:freshP.note||"Customer payment",source:"PendingPaymentApproval",pendingPaymentId:paymentId});
-      transaction.update(bookingRef,{"Advance Amount":newAdvance,"Remaining Amount":Math.max(0,total-newAdvance),"Payment History":history});
-      transaction.update(paymentRef,{status:"Confirmed",linkedBookingId:bookingId,linkedBookingName:bookingName(data),assignedAdminUid:data["Assigned Admin UID"]||auth.currentUser.uid,assignedAdminName:data["Assigned Admin Name"]||adminRoleLabel(),confirmedByAdminUid:auth.currentUser.uid,confirmedAt:firebase.firestore.FieldValue.serverTimestamp()});
-    });
-    alert("Payment confirmed and added to the selected booking!");
-    await loadBookings();
-  }catch(error){alert("Could not confirm payment: "+error.message);}
-}
-async function rejectPayment(paymentId){
-  const reason=prompt("Reason for rejecting (optional):","Payment verification failed");if(reason===null)return;
-  try{await db.collection("PendingPayments").doc(paymentId).update({status:"Rejected",rejectionReason:reason,rejectedAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Payment rejected.");loadPendingPayments();}
-  catch(error){alert("Could not reject payment: "+error.message);}
-}
-</script>
-</body>
-</html>
+  const selected=bookingCache.find(item=>ite
