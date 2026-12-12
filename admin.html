@@ -142,6 +142,22 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
 .bookingExpenses .expenseDetails{padding-top:7px}
 
 body.subadmin .admin-filter-wrap{display:none!important}
+/* Hide every Admin selector and its label for Admin One / Admin Two.
+   These controls are standalone label+select pairs in several sections. */
+body.subadmin #ordersAdminSelect,
+body.subadmin #cancelledAdminSelect,
+body.subadmin #monthlyAdminSelect,
+body.subadmin #pendingAdminSelect,
+body.subadmin #yearlyAdminSelect,
+body.subadmin #feedbackAdminSelect,
+body.subadmin #customerAdminSelect{display:none!important}
+body.subadmin label[for="ordersAdminSelect"],
+body.subadmin label[for="cancelledAdminSelect"],
+body.subadmin label[for="monthlyAdminSelect"],
+body.subadmin label[for="pendingAdminSelect"],
+body.subadmin label[for="yearlyAdminSelect"],
+body.subadmin label[for="feedbackAdminSelect"],
+body.subadmin label[for="customerAdminSelect"]{display:none!important}
 </style>
 </head>
 <body>
@@ -1624,4 +1640,4 @@ async function rejectPayment(paymentId){
 }
 </script>
 </body>
-</html>
+  </html>
