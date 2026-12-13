@@ -455,23 +455,7 @@ async function login(){
 // Expose login globally so the HTML button can always call it on GitHub Pages.
 window.login = login;
 window.logout = logout;
-// Reliable Android/mobile login click binding and visible error reporting.
-document.addEventListener("DOMContentLoaded",()=>{
-  const loginButton=document.querySelector('#loginBox button[onclick="login()"]');
-  if(loginButton){
-    loginButton.type="button";
-    loginButton.addEventListener("click",(event)=>{
-      event.preventDefault();
-      const msg=document.getElementById("loginMsg");
-      if(msg) msg.textContent="Login सुरू आहे...";
-      Promise.resolve(window.login()).catch(error=>{
-        if(msg) msg.textContent="Login error: "+(error?.message||String(error));
-        console.error("Login button error",error);
-      });
-    });
-  }
-});
-// Login is also callable from the inline handler.
+// Login is called once by the button inline handler and exposed globally.
 function logout(){currentAdminRole=null;currentAdminProfile=null;auth.signOut().catch(error=>alert("Logout failed: "+(error.message||error)));}
 window.logout=logout;
 auth.onAuthStateChanged(async user=>{
@@ -1689,3 +1673,17 @@ async function loadPendingPayments(){
         <p>💳 Method: ${esc(p.method||"-")}</p>
         <p>📝 Note: ${esc(p.note||"-")}</p>
         <p class="warning-text">⚠️ Confirm करण्यापूर्वी योग्य ग्राहकाची Booking निवडा. फोन नंबर जुळत नसला तरी चुकीची Booking आपोआप निवडली जाणार नाही.</p>
+        <label>या पेमेंटसाठी योग्य Booking निवडा</label>
+        <select class="match-select" id="match-${esc(paymentDoc.id)}">
+          <option value="">-- Booking निवडा --</option>${options}
+        </select>
+        <button class="btn-success" onclick="confirmPayment('${paymentDoc.id}')">✅ Confirm & Add to Selected Booking</button>
+        <button class="btn-danger" onclick="rejectPayment('${paymentDoc.id}')">❌ Reject</button>
+      </div>`;
+    });
+    box.innerHTML=html;
+  }catch(error){box.innerHTML="<div class='card'>Error loading payments: "+esc(error.message)+"</div>";}
+}
+
+async function confirmPayment(paymentId){
+  c
