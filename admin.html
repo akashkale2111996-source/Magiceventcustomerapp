@@ -166,7 +166,7 @@ body.subadmin label[for="customerAdminSelect"]{display:none!important}
   <div class="card" id="loginBox">
     <h3>Admin Login</h3><p class="small">Main Admin, Admin One किंवा Admin Two Email आणि Password वापरा. Firestore AdminUsers मध्ये role: owner / admin1 / admin2 असावा.</p><input id="email" type="email" placeholder="Admin Email" autocomplete="username">
     <input id="password" type="password" placeholder="Password" autocomplete="current-password">
-    <button type="button" onclick="login()">Login</button><p id="loginMsg" role="status" aria-live="polite"></p>
+    <button type="button" id="adminLoginButton">Login</button><p id="loginMsg" role="status" aria-live="polite"></p>
   </div>
   <div id="dashboard">
     <div class="card" id="adminIdentityCard" style="margin:10px 0;padding:12px;background:#fff7f8;border:1px solid #e6cbd8">
@@ -190,7 +190,7 @@ body.subadmin label[for="customerAdminSelect"]{display:none!important}
       </div>
       <p class="small">Summary from current Firestore bookings. Detailed monthly/yearly reports remain below.</p>
     </div>
-    <div class="card" id="backupRestoreCard" style="display:none;margin:12px 0;border:1px solid #d8bdcb;background:#fffafd">
+    <div class="card" id="backupRestoreCard" style="margin:12px 0;border:1px solid #d8bdcb;background:#fffafd">
       <h2>🛡️ Data Backup &amp; Restore</h2>
       <p class="small">Bookings, Payments, Customers, Feedback आणि Gallery यांचा बॅकअप मोबाईलमध्ये डाउनलोड करा.</p>
       <button type="button" onclick="downloadFullBackup()">⬇️ Download Full Backup</button>
@@ -394,7 +394,7 @@ function updateRoleUI(user,profile){
   const calendarFilter=document.getElementById("calendarAdminFilter");
   if(calendarFilter&&!calendarFilter.innerHTML.trim())calendarFilter.innerHTML=adminFilterControl("calendarAdminSelect");
   applyAdminFilterVisibility();
-  const backupCard=document.getElementById("backupRestoreCard");if(backupCard)backupCard.style.setProperty("display",isOwnerAdmin()?"block":"none","important");
+  const backupCard=document.getElementById("backupRestoreCard");if(backupCard)backupCard.style.display=isOwnerAdmin()?"block":"none";
 }
 
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
@@ -452,12 +452,8 @@ async function login(){
     if(btn){btn.disabled=false;btn.textContent="Login";}
   }
 }
-// Expose login globally so the HTML button can always call it on GitHub Pages.
-window.login = login;
-window.logout = logout;
-// Login is called once by the button inline handler and exposed globally.
+window.login=login;
 function logout(){currentAdminRole=null;currentAdminProfile=null;auth.signOut().catch(error=>alert("Logout failed: "+(error.message||error)));}
-window.logout=logout;
 auth.onAuthStateChanged(async user=>{
   const loginBox=document.getElementById("loginBox");
   const dashboard=document.getElementById("dashboard");
@@ -1686,4 +1682,7 @@ async function loadPendingPayments(){
 }
 
 async function confirmPayment(paymentId){
-  c
+  const select=document.getElementById("match-"+paymentId);
+  const bookingId=select?select.value:"";
+  if(!bookingId){alert("कृपया आधी योग्य ग्राहकाची Booking निवडा. Booking न निवडता पेमेंट Confirm होणार नाही.");return;}
+  const selected=boo
