@@ -293,11 +293,16 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
         <div id="galleryUploadProgress" class="small" aria-live="polite"></div>
       </div>
 
-<div class="card" id="adminGalleryManager" style="width:100%;box-sizing:border-box;margin-top:24px">
-      <h2>🖼️ Customer Gallery Manager</h2>
-      <p class="small">अपलोड केलेले फोटो त्यांच्या Customer Gallery Folder नुसार येथे दिसतील.</p>
-      <div id="adminGalleryItems"></div>
-    </div>
+<details class="card" id="adminGalleryManager" style="width:100%;box-sizing:border-box;margin-top:24px;padding:0;overflow:hidden">
+      <summary style="cursor:pointer;list-style:none;padding:20px 22px;font-size:22px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(135deg,#7d365a,#a85d7c);color:#fff;border-radius:12px">
+        <span>🖼️ Customer Gallery Manager</span>
+        <span aria-hidden="true" style="font-size:18px">＋ / −</span>
+      </summary>
+      <div style="padding:16px 18px">
+        <p class="small">अपलोड केलेले फोटो त्यांच्या Customer Gallery Folder नुसार येथे दिसतील. फोटो पाहण्यासाठी संबंधित फोल्डर उघडा.</p>
+        <div id="adminGalleryItems"></div>
+      </div>
+    </details>
 
     <details class="card" id="whatsappCampaignFolder" style="width:100%;box-sizing:border-box;margin:18px 0;padding:0;overflow:hidden">
       <summary style="cursor:pointer;list-style:none;padding:18px 20px;font-size:22px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(135deg,#7d365a,#a85d7c);color:#fff;border-radius:12px">
