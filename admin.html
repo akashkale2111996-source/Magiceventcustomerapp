@@ -190,7 +190,7 @@ body.subadmin label[for="customerAdminSelect"]{display:none!important}
       </div>
       <p class="small">Summary from current Firestore bookings. Detailed monthly/yearly reports remain below.</p>
     </div>
-    <div class="card" id="backupRestoreCard" style="margin:12px 0;border:1px solid #d8bdcb;background:#fffafd">
+    <div class="card" id="backupRestoreCard" style="display:none;margin:12px 0;border:1px solid #d8bdcb;background:#fffafd">
       <h2>🛡️ Data Backup &amp; Restore</h2>
       <p class="small">Bookings, Payments, Customers, Feedback आणि Gallery यांचा बॅकअप मोबाईलमध्ये डाउनलोड करा.</p>
       <button type="button" onclick="downloadFullBackup()">⬇️ Download Full Backup</button>
@@ -394,7 +394,7 @@ function updateRoleUI(user,profile){
   const calendarFilter=document.getElementById("calendarAdminFilter");
   if(calendarFilter&&!calendarFilter.innerHTML.trim())calendarFilter.innerHTML=adminFilterControl("calendarAdminSelect");
   applyAdminFilterVisibility();
-  const backupCard=document.getElementById("backupRestoreCard");if(backupCard)backupCard.style.display=isOwnerAdmin()?"block":"none";
+  const backupCard=document.getElementById("backupRestoreCard");if(backupCard)backupCard.style.setProperty("display",isOwnerAdmin()?"block":"none","important");
 }
 
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
@@ -455,20 +455,7 @@ async function login(){
 // Expose login globally so the HTML button can always call it on GitHub Pages.
 window.login = login;
 window.logout = logout;
-document.addEventListener("DOMContentLoaded",()=>{
-  const loginButton=document.querySelector('#loginBox button[onclick="login()"]');
-  if(loginButton){
-    loginButton.type="button";
-    loginButton.addEventListener("click",(event)=>{
-      event.preventDefault();
-      Promise.resolve(window.login()).catch(error=>{
-        const msg=document.getElementById("loginMsg");
-        if(msg)msg.textContent="Login error: "+(error?.message||String(error));
-        console.error("Login button error",error);
-      });
-    });
-  }
-});
+// Login is called once by the button's inline onclick handler.
 function logout(){currentAdminRole=null;currentAdminProfile=null;auth.signOut().catch(error=>alert("Logout failed: "+(error.message||error)));}
 window.logout=logout;
 auth.onAuthStateChanged(async user=>{
@@ -1689,4 +1676,14 @@ async function loadPendingPayments(){
         <label>या पेमेंटसाठी योग्य Booking निवडा</label>
         <select class="match-select" id="match-${esc(paymentDoc.id)}">
           <option value="">-- Booking निवडा --</option>${options}
-</select>
+        </select>
+        <button class="btn-success" onclick="confirmPayment('${paymentDoc.id}')">✅ Confirm & Add to Selected Booking</button>
+        <button class="btn-danger" onclick="rejectPayment('${paymentDoc.id}')">❌ Reject</button>
+      </div>`;
+    });
+    box.innerHTML=html;
+  }catch(error){box.innerHTML="<div class='card'>Error loading payments: "+esc(error.message)+"</div>";}
+}
+
+async function confirmPayment(paymentId){
+  const select
