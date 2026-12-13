@@ -190,7 +190,7 @@ body.subadmin label[for="customerAdminSelect"]{display:none!important}
       </div>
       <p class="small">Summary from current Firestore bookings. Detailed monthly/yearly reports remain below.</p>
     </div>
-    <div class="card" id="backupRestoreCard" style="display:none;margin:12px 0;border:1px solid #d8bdcb;background:#fffafd">
+    <div class="card" id="backupRestoreCard" style="margin:12px 0;border:1px solid #d8bdcb;background:#fffafd">
       <h2>🛡️ Data Backup &amp; Restore</h2>
       <p class="small">Bookings, Payments, Customers, Feedback आणि Gallery यांचा बॅकअप मोबाईलमध्ये डाउनलोड करा.</p>
       <button type="button" onclick="downloadFullBackup()">⬇️ Download Full Backup</button>
@@ -394,7 +394,7 @@ function updateRoleUI(user,profile){
   const calendarFilter=document.getElementById("calendarAdminFilter");
   if(calendarFilter&&!calendarFilter.innerHTML.trim())calendarFilter.innerHTML=adminFilterControl("calendarAdminSelect");
   applyAdminFilterVisibility();
-  const backupCard=document.getElementById("backupRestoreCard");if(backupCard){const ownerRole=String(profile?.role||currentAdminRole||"").toLowerCase()==="owner";backupCard.style.setProperty("display",ownerRole?"block":"none","important");}
+  const backupCard=document.getElementById("backupRestoreCard");if(backupCard)backupCard.style.display=isOwnerAdmin()?"block":"none";
 }
 
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
@@ -498,7 +498,6 @@ auth.onAuthStateChanged(async user=>{
     if(savedEmail!==authEmail)throw new Error("AdminUsers मधील Email आणि Login Email जुळत नाही.");
     if(!["owner","admin1","admin2"].includes(role))throw new Error("Role owner, admin1 किंवा admin2 असणे आवश्यक आहे. जुना staff role बदलून admin1 किंवा admin2 करा.");
     currentAdminRole=role;currentAdminProfile=profile;
-    const backupCard=document.getElementById("backupRestoreCard");if(backupCard)backupCard.style.setProperty("display",role==="owner"?"block":"none","important");
     if(loginBox)loginBox.style.display="none";
     if(dashboard)dashboard.style.display="block";
     updateRoleUI(user,profile);
@@ -1686,4 +1685,8 @@ async function loadPendingPayments(){
         <p>📅 Date: ${esc(p.date||"-")}</p>
         <p>💳 Method: ${esc(p.method||"-")}</p>
         <p>📝 Note: ${esc(p.note||"-")}</p>
-        <p class="warning-text">⚠️ Confirm करण्यापूर्वी योग्य ग्राहकाची Booking निवडा. फो
+        <p class="warning-text">⚠️ Confirm करण्यापूर्वी योग्य ग्राहकाची Booking निवडा. फोन नंबर जुळत नसला तरी चुकीची Booking आपोआप निवडली जाणार नाही.</p>
+        <label>या पेमेंटसाठी योग्य Booking निवडा</label>
+        <select class="match-select" id="match-${esc(paymentDoc.id)}">
+          <option value="">-- Booking निवडा --</option>${options}
+  </select>
