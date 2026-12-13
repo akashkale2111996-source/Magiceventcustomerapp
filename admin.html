@@ -149,7 +149,7 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
   <div class="card" id="loginBox">
     <h3>Admin Login</h3><p class="small">Main Admin, Admin One किंवा Admin Two Email आणि Password वापरा. Firestore AdminUsers मध्ये role: owner / admin1 / admin2 असावा.</p><input id="email" type="email" placeholder="Admin Email" autocomplete="username">
     <input id="password" type="password" placeholder="Password" autocomplete="current-password">
-    <button type="button" id="adminLoginButton" onclick="window.handleAdminLoginClick(event)">Login</button><p id="loginMsg"></p>
+    <button type="button" id="adminLoginButton" onclick="login(event)">Login</button><p id="loginMsg"></p>
   </div>
   <div id="dashboard">
     <div class="card" id="adminIdentityCard" style="margin:10px 0;padding:12px;background:#fff7f8;border:1px solid #e6cbd8">
@@ -255,8 +255,7 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
     </div>
     <div class="card" id="adminWisePerformanceCard"><h2>🏆 Admin Wise Performance Report</h2><label for="performanceAdminFilter">Admin Filter</label><select id="performanceAdminFilter"><option value="all">All Admins</option><option value="owner">Main Admin</option><option value="admin1">Admin One</option><option value="admin2">Admin Two</option></select><button type="button" onclick="generateAdminPerformanceReport()">View Performance</button><div id="adminPerformanceResult"></div></div>
     <div class="card" id="profitExpenseCard"><h2>📉 Profit & Expense Report</h2><p class="small">आधीपासून असलेला Income / Expense Report येथेच वापरला आहे.</p><label for="profitMonth">Select Month</label><input type="month" id="profitMonth"><button type="button" onclick="showProfitReport()">View Profit & Expense</button><div id="profitReportResult"></div></div>
-    <div class="card" id="adminActivityCard"><h2>🧾 Admin Activity Log</h2><button type="button" onclick="loadAdminActivityLog()">Refresh Activity Log</button><div id="adminActivityList"></div></div>
-    <div class="card" id="fullBackupCard"><h2>💾 Full Data Backup & Restore</h2><p class="small">Backup मध्ये सध्या या Admin ला दिसणाऱ्या Bookings, Reviews, Customers आणि device वरील expenses समाविष्ट होतील. Restore फक्त Main Admin करू शकतो.</p><button type="button" onclick="exportAdminBackup()">⬇️ Download Full Backup JSON</button><label for="restoreBackupFile">Restore Backup JSON (Main Admin only)</label><input type="file" id="restoreBackupFile" accept=".json,application/json"><button type="button" onclick="restoreAdminBackup()">♻️ Restore Backup</button><div id="backupRestoreStatus" class="small"></div></div>
+    <div class="card" id="adminActivityCard"><h2>🧾 Admin Activity Log</h2><button type="button" onclick="loadAdminActivityLog()">Refresh Activity Log</button><div id="adminActivityList"></div></div></div>
     <details class="card" id="customerFeedbackFolder" style="margin-top:22px">
       <summary style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#7d365a;color:#fff;padding:18px;border-radius:16px;font-size:22px;font-weight:700">
         <span>📁 Customer Feedback</span><span aria-hidden="true">＋ / −</span>
@@ -393,53 +392,37 @@ function filterBookingCards(listId,inputId){
     card.style.display=card.dataset.search.includes(query)?"":"none";
   });
 }
-async function login(){
-  const email=document.getElementById("email").value.trim();
-  const password=document.getElementById("password").value;
+async function login(event){
+  if(event){event.preventDefault();event.stopPropagation();}
+  const emailEl=document.getElementById("email");
+  const passwordEl=document.getElementById("password");
   const msg=document.getElementById("loginMsg");
   const btn=document.getElementById("adminLoginButton");
-  msg.textContent="Logging in...";
-  if(!email || !password){msg.textContent="Email आणि Password भरा.";alert("Email आणि Password भरा.");return;}
-  if(typeof firebase==="undefined" || !firebase.apps || !firebase.apps.length || !auth){
-    msg.textContent="Firebase SDK load झाले नाही. Internet तपासा आणि पेज Refresh करा.";
-    alert(msg.textContent);return;
+  const setMessage=(value)=>{if(msg)msg.textContent=value;};
+  const email=String(emailEl?.value||"").trim();
+  const password=String(passwordEl?.value||"");
+  if(!email||!password){setMessage("Email आणि Password भरा.");return;}
+  if(typeof firebase==="undefined"||!firebase.apps||!firebase.apps.length||typeof auth==="undefined"){
+    setMessage("Firebase सुरू झाले नाही. Internet तपासून पेज पुन्हा उघडा.");return;
   }
-  if(btn)btn.disabled=true;
+  if(btn){btn.disabled=true;btn.textContent="Logging in...";}
+  setMessage("Firebase Login तपासत आहे...");
   try{
-    const signInPromise=auth.signInWithEmailAndPassword(email,password);
-    const timeoutPromise=new Promise((_,reject)=>setTimeout(()=>reject(new Error("LOGIN_TIMEOUT")),20000));
-    await Promise.race([signInPromise,timeoutPromise]);
-    msg.textContent="Login successful.";
+    await auth.signInWithEmailAndPassword(email,password);
+    setMessage("Login झाले. Admin permission तपासत आहे...");
   }catch(error){
-    let detail=(error.code||"")+" "+(error.message||"");
-    if(error.message==="LOGIN_TIMEOUT") detail="Firebase कडून 20 सेकंदात उत्तर आले नाही. Internet तपासा; Firebase Console मधील Authentication > Sign-in method मध्ये Email/Password Enabled आहे का तपासा.";
-    else if(error.code==="auth/unauthorized-domain") detail="हा Admin website domain Firebase Authentication मध्ये Authorized domains मध्ये Add करा.";
-    else if(error.code==="auth/network-request-failed") detail="Internet किंवा Firebase network connection मध्ये अडचण आहे.";
-    else if(error.code==="auth/invalid-credential" || error.code==="auth/wrong-password" || error.code==="auth/user-not-found") detail="Email किंवा Password चुकीचा आहे.";
-    msg.textContent="Login failed: "+detail;
-    alert(msg.textContent);
+    const code=error&&error.code?error.code:"unknown";
+    let detail=(error&&error.message)?error.message:"अज्ञात त्रुटी";
+    if(code==="auth/unauthorized-domain")detail="Firebase Console > Authentication > Settings > Authorized domains मध्ये GitHub Pages domain जोडा.";
+    else if(code==="auth/network-request-failed")detail="Internet किंवा Firebase network मध्ये अडचण आहे.";
+    else if(code==="auth/invalid-credential"||code==="auth/wrong-password"||code==="auth/user-not-found")detail="Email किंवा Password चुकीचा आहे.";
+    else if(code==="auth/operation-not-allowed")detail="Firebase Console > Authentication > Sign-in method मध्ये Email/Password सुरू करा.";
+    setMessage("Login failed ("+code+"): "+detail);
   }finally{
-    if(btn)btn.disabled=false;
+    if(btn){btn.disabled=false;btn.textContent="Login";}
   }
 }
-// Stable global entry point for the Login button on Android browsers.
-window.handleAdminLoginClick = function(event){
-  if(event) event.preventDefault();
-  const message=document.getElementById("loginMsg");
-  try{
-    if(typeof login!=="function"){
-      if(message) message.textContent="Login function load झाली नाही. पेज Refresh करा.";
-      return;
-    }
-    login();
-  }catch(error){
-    const detail="Login सुरू करता आले नाही: "+(error && error.message ? error.message : String(error));
-    if(message) message.textContent=detail;
-    alert(detail);
-  }
-};
-window.login = login;
-
+window.login=login;
 function logout(){currentAdminRole=null;currentAdminProfile=null;auth.signOut().catch(error=>alert("Logout failed: "+(error.message||error)));}
 auth.onAuthStateChanged(async user=>{
   const loginBox=document.getElementById("loginBox");
@@ -1674,4 +1657,6 @@ function printAdminPerformanceReport(){const r=window.currentAdminPerformance;if
 function printBookingReceipt(b){const total=Number(b["Total Amount"]||0),paid=Number(b["Advance Amount"]||0),remaining=Number(b["Remaining Amount"]??total-paid),history=Array.isArray(b["Payment History"])?b["Payment History"]:[];const w=window.open("","_blank");if(!w){alert("Receipt PDF साठी pop-up allow करा.");return;}const rows=history.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.date||"-")}</td><td>${esc(p.method||"-")}</td><td>₹${money(p.amount)}</td></tr>`).join("");w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Booking Receipt</title><style>body{font-family:Arial;padding:24px;color:#39252f}h1,h2{color:#7d365a}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:8px}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Booking / Payment Receipt</h2><p><b>Customer:</b> ${esc(bookingName(b))}<br><b>Mobile:</b> ${esc(bookingPhone(b))}<br><b>Event:</b> ${esc(bookingEvent(b))}<br><b>Event Date:</b> ${esc(b["Event Date"]||b["Event date"]||"-")}<br><b>Accepted By:</b> ${esc(reportAdminName(bookingAdminRole(b)))}</p><h3>Total: ₹${money(total)} · Paid: ₹${money(paid)} · Balance: ₹${money(remaining)}</h3><h3>Payment History</h3><table><tr><th>No.</th><th>Date</th><th>Method</th><th>Amount</th></tr>${rows||'<tr><td colspan="4">No payment entries</td></tr>'}</table><p>Generated: ${new Date().toLocaleString("en-IN")}</p><button onclick="print()">Print / Save PDF</button><script>setTimeout(()=>print(),400)<\/script></body></html>`);w.document.close();}
 async function writeAdminActivity(action,recordId,details={}){try{if(!auth.currentUser)return;await db.collection("AdminActivity").add({action,recordId:String(recordId||""),details,adminUid:auth.currentUser.uid,adminEmail:auth.currentUser.email||"",adminRole:currentAdminRole||"",adminName:(currentAdminProfile&&currentAdminProfile.name)||adminRoleLabel(),createdAt:firebase.firestore.FieldValue.serverTimestamp()});}catch(e){console.warn("Activity log not saved; check Firestore AdminActivity rules",e);}}
 async function loadAdminActivityLog(){const box=document.getElementById("adminActivityList");if(!box)return;box.textContent="Loading...";try{let q=db.collection("AdminActivity");if(!isOwnerAdmin())q=q.where("adminUid","==",auth.currentUser.uid);const snap=await q.limit(100).get();const rows=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt&&b.createdAt.toMillis?b.createdAt.toMillis():0)-(a.createdAt&&a.createdAt.toMillis?a.createdAt.toMillis():0));box.innerHTML=rows.length?rows.map(x=>`<div style="padding:8px;border-bottom:1px solid #eadde3"><b>${esc(x.action||"Activity")}</b> · ${esc(reportAdminName(x.adminRole))}<br>Record: ${esc(x.recordId||"-")} · ${esc(x.adminEmail||"")}<br><small>${esc(crmDate(x.createdAt))}</small></div>`).join(""):"<p>Activity नोंद उपलब्ध नाही.</p>";}catch(e){box.textContent="Activity Log वाचता आला नाही: "+e.message+" (Firestore AdminActivity read permission तपासा.)";}}
-async function exportAdminBackup(){try{const bookings=(bookingCache||[]).map(x=>({id:x.id,data:x.data||{}}));const [feedbackSnap,customerSnap]=await Promise.all([db.collection("Feedback").get(),db.collection("Customers").get()]);const pa
+</script>
+</body>
+</html>
