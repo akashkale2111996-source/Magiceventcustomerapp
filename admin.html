@@ -317,6 +317,33 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
       </div>
     </details>
 
+    <section class="card" id="invitationMakerCard" style="margin:20px 0;padding:16px;border:1px solid #e6cbd8">
+      <h2 style="margin:2px 0 6px">💌 Invitation Maker</h2>
+      <p class="small">कार्यक्रमासाठी Invitation तयार करा, Preview पाहा आणि PNG डाउनलोड किंवा WhatsApp वर शेअर करा.</p>
+      <label for="inviteType">Invitation प्रकार</label>
+      <select id="inviteType">
+        <option>Wedding Invitation</option><option>Birthday Invitation</option><option>Baby Shower Invitation</option><option>Baby Welcome</option><option>Name Ceremony</option><option>Anniversary Invitation</option><option>Engagement Invitation</option><option>Theme Party Invitation</option><option>Corporate Event Invitation</option><option>Other Celebration</option>
+      </select>
+      <label for="inviteNames">नाव / Host Names</label><input id="inviteNames" placeholder="उदा. राहुल & प्रिया">
+      <label for="inviteDate">कार्यक्रमाची तारीख</label><input id="inviteDate" type="date">
+      <label for="inviteTime">वेळ</label><input id="inviteTime" type="time">
+      <label for="inviteVenue">कार्यक्रमाचे ठिकाण</label><input id="inviteVenue" placeholder="Venue name, address">
+      <label for="inviteMessage">Invitation Message</label><textarea id="inviteMessage" rows="3" placeholder="आपली उपस्थिती आणि आशीर्वाद लाभावेत..."></textarea>
+      <label for="inviteContact">RSVP / Contact</label><input id="inviteContact" placeholder="Mobile number">
+      <label for="inviteTheme">Choose Invitation Design (25 Designs)</label>
+      <select id="inviteTheme">
+        <option value="d01">01 · Royal Wine & Gold</option><option value="d02">02 · Elegant Floral Pink</option><option value="d03">03 · Modern Minimal</option><option value="d04">04 · Luxury Black & Gold</option><option value="d05">05 · Rose Garden</option><option value="d06">06 · Royal Blue & Silver</option><option value="d07">07 · Maroon Traditional</option><option value="d08">08 · Pastel Lavender</option><option value="d09">09 · Emerald Luxury</option><option value="d10">10 · Peach Blossom</option><option value="d11">11 · Ivory Classic</option><option value="d12">12 · Sunset Orange</option><option value="d13">13 · Sage Green</option><option value="d14">14 · Burgundy Velvet</option><option value="d15">15 · Sky Blue</option><option value="d16">16 · Purple Glam</option><option value="d17">17 · Terracotta</option><option value="d18">18 · Gold Mandala</option><option value="d19">19 · Botanical Leaves</option><option value="d20">20 · Midnight Stars</option><option value="d21">21 · Baby Pastel</option><option value="d22">22 · Bright Birthday</option><option value="d23">23 · Minimal Beige</option><option value="d24">24 · Peacock Teal</option><option value="d25">25 · Grand Celebration</option>
+      </select>
+      <button type="button" id="inviteGenerateBtn" onclick="renderInvitation()">✨ Create Invitation Preview</button>
+      <div style="margin-top:14px;padding:10px;background:#fff7f8;border:1px solid #ead9e2;border-radius:12px">
+        <h3 style="margin:3px 0 10px">Invitation Preview</h3>
+        <canvas id="invitationCanvas" width="900" height="1200" style="display:block;width:100%;height:auto;max-width:540px;margin:auto;border-radius:8px;background:#fff;box-shadow:0 3px 14px #0002"></canvas>
+      </div>
+      <button type="button" class="btn-success" onclick="downloadInvitation()">⬇️ Download Invitation PNG</button>
+      <button type="button" class="btn-secondary" onclick="shareInvitation()">📲 Share Invitation</button>
+      <p id="inviteStatus" class="small" aria-live="polite">माहिती भरल्यानंतर Create Invitation Preview दाबा.</p>
+    </section>
+
     <button class="btn-secondary" id="bottomLogout" onclick="logout()" style="margin:18px 0 28px">🚪 Logout</button>
   </div>
 </div>
@@ -1659,9 +1686,4 @@ async function generateAdminPerformanceReport(){
   }catch(e){box.textContent="Report लोड झाला नाही: "+e.message;}
 }
 function printAdminPerformanceReport(){const r=window.currentAdminPerformance;if(!r){alert("आधी Performance Report पाहा.");return;}const w=window.open("","_blank");if(!w){alert("PDF साठी pop-up allow करा.");return;}const rows=r.report.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.bookings}</td><td>₹${money(x.value)}</td><td>₹${money(x.paid)}</td><td>₹${money(x.pending)}</td><td>${x.reviews}</td><td>${x.avg.toFixed(1)} / 5</td></tr>`).join("");w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Admin Wise Performance</title><style>body{font-family:Arial;padding:22px;color:#39252f}h1{color:#7d365a}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:8px;text-align:left}th{background:#f6e8ef}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Admin Wise Performance Report</h2><p>Filter: ${esc(reportAdminName(r.filter))}</p><table><tr><th>Admin</th><th>Bookings</th><th>Booking Value</th><th>Paid</th><th>Pending</th><th>Reviews</th><th>Avg Rating</th></tr>${rows}</table><p>Unassigned bookings: ${r.unassignedBookings} · Unassigned reviews: ${r.unassignedReviews.length}</p><button onclick="print()">Print / Save PDF</button><script>setTimeout(()=>print(),400)<\/script></body></html>`);w.document.close();}
-function printBookingReceipt(b){const total=Number(b["Total Amount"]||0),paid=Number(b["Advance Amount"]||0),remaining=Number(b["Remaining Amount"]??total-paid),history=Array.isArray(b["Payment History"])?b["Payment History"]:[];const w=window.open("","_blank");if(!w){alert("Receipt PDF साठी pop-up allow करा.");return;}const rows=history.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.date||"-")}</td><td>${esc(p.method||"-")}</td><td>₹${money(p.amount)}</td></tr>`).join("");w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Booking Receipt</title><style>body{font-family:Arial;padding:24px;color:#39252f}h1,h2{color:#7d365a}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:8px}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Booking / Payment Receipt</h2><p><b>Customer:</b> ${esc(bookingName(b))}<br><b>Mobile:</b> ${esc(bookingPhone(b))}<br><b>Event:</b> ${esc(bookingEvent(b))}<br><b>Event Date:</b> ${esc(b["Event Date"]||b["Event date"]||"-")}<br><b>Accepted By:</b> ${esc(reportAdminName(bookingAdminRole(b)))}</p><h3>Total: ₹${money(total)} · Paid: ₹${money(paid)} · Balance: ₹${money(remaining)}</h3><h3>Payment History</h3><table><tr><th>No.</th><th>Date</th><th>Method</th><th>Amount</th></tr>${rows||'<tr><td colspan="4">No payment entries</td></tr>'}</table><p>Generated: ${new Date().toLocaleString("en-IN")}</p><button onclick="print()">Print / Save PDF</button><script>setTimeout(()=>print(),400)<\/script></body></html>`);w.document.close();}
-async function writeAdminActivity(action,recordId,details={}){try{if(!auth.currentUser)return;await db.collection("AdminActivity").add({action,recordId:String(recordId||""),details,adminUid:auth.currentUser.uid,adminEmail:auth.currentUser.email||"",adminRole:currentAdminRole||"",adminName:(currentAdminProfile&&currentAdminProfile.name)||adminRoleLabel(),createdAt:firebase.firestore.FieldValue.serverTimestamp()});}catch(e){console.warn("Activity log not saved; check Firestore AdminActivity rules",e);}}
-async function loadAdminActivityLog(){const box=document.getElementById("adminActivityList");if(!box)return;box.textContent="Loading...";try{let q=db.collection("AdminActivity");if(!isOwnerAdmin())q=q.where("adminUid","==",auth.currentUser.uid);const snap=await q.limit(100).get();const rows=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt&&b.createdAt.toMillis?b.createdAt.toMillis():0)-(a.createdAt&&a.createdAt.toMillis?a.createdAt.toMillis():0));box.innerHTML=rows.length?rows.map(x=>`<div style="padding:8px;border-bottom:1px solid #eadde3"><b>${esc(x.action||"Activity")}</b> · ${esc(reportAdminName(x.adminRole))}<br>Record: ${esc(x.recordId||"-")} · ${esc(x.adminEmail||"")}<br><small>${esc(crmDate(x.createdAt))}</small></div>`).join(""):"<p>Activity नोंद उपलब्ध नाही.</p>";}catch(e){box.textContent="Activity Log वाचता आला नाही: "+e.message+" (Firestore AdminActivity read permission तपासा.)";}}
-</script>
-</body>
-</html>
+function printBookingReceipt(b){const total=Number(b["Total Amount"]||0),paid=Number(b["Advance Amount"]||0),remaining=Number(b["Remaining Amount"]??total-paid),history=Array.isArray(b["Payment History"])?b["Payment History"]:[];const w=window.open("","_blank");if(!w){alert("Receipt PDF साठी pop-up
