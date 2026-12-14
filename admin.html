@@ -149,7 +149,7 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
   <div class="card" id="loginBox">
     <h3>Admin Login</h3><p class="small">Main Admin, Admin One किंवा Admin Two Email आणि Password वापरा. Firestore AdminUsers मध्ये role: owner / admin1 / admin2 असावा.</p><input id="email" type="email" placeholder="Admin Email" autocomplete="username">
     <input id="password" type="password" placeholder="Password" autocomplete="current-password">
-    <button type="button" id="adminLoginButton" onclick="login(event)">Login</button><p id="loginMsg"></p>
+    <button type="button" id="adminLoginButton">Login</button><p id="loginMsg"></p>
   </div>
   <div id="dashboard">
     <div class="card" id="adminIdentityCard" style="margin:10px 0;padding:12px;background:#fff7f8;border:1px solid #e6cbd8">
@@ -455,6 +455,8 @@ async function login(event){
   }
 }
 window.login=login;
+const adminLoginButton=document.getElementById("adminLoginButton");
+if(adminLoginButton)adminLoginButton.addEventListener("click",login);
 function logout(){currentAdminRole=null;currentAdminProfile=null;auth.signOut().catch(error=>alert("Logout failed: "+(error.message||error)));}
 auth.onAuthStateChanged(async user=>{
   const loginBox=document.getElementById("loginBox");
@@ -1686,4 +1688,4 @@ async function generateAdminPerformanceReport(){
   }catch(e){box.textContent="Report लोड झाला नाही: "+e.message;}
 }
 function printAdminPerformanceReport(){const r=window.currentAdminPerformance;if(!r){alert("आधी Performance Report पाहा.");return;}const w=window.open("","_blank");if(!w){alert("PDF साठी pop-up allow करा.");return;}const rows=r.report.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.bookings}</td><td>₹${money(x.value)}</td><td>₹${money(x.paid)}</td><td>₹${money(x.pending)}</td><td>${x.reviews}</td><td>${x.avg.toFixed(1)} / 5</td></tr>`).join("");w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Admin Wise Performance</title><style>body{font-family:Arial;padding:22px;color:#39252f}h1{color:#7d365a}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:8px;text-align:left}th{background:#f6e8ef}</style></head><body><h1>MAGIC EVENTS &amp; DECORATORS</h1><h2>Admin Wise Performance Report</h2><p>Filter: ${esc(reportAdminName(r.filter))}</p><table><tr><th>Admin</th><th>Bookings</th><th>Booking Value</th><th>Paid</th><th>Pending</th><th>Reviews</th><th>Avg Rating</th></tr>${rows}</table><p>Unassigned bookings: ${r.unassignedBookings} · Unassigned reviews: ${r.unassignedReviews.length}</p><button onclick="print()">Print / Save PDF</button><script>setTimeout(()=>print(),400)<\/script></body></html>`);w.document.close();}
-function printBookingReceipt(b){const total=Number(b["Total Amount"]||0),paid=Number(b["Advance Amount"]||0),remaining=Number(b["Remaining Amount"]??total-paid),history=Array.isArray(b["Payment History"])?b["Payment History"]:[];const w=window.open("","_blank");if(!w){alert("Receipt PDF साठी pop-up
+function printBookingReceipt(b){const total=Number(b["Total Amount"]||0),paid=Number(b["Advance Amount"]||0),remaining=Number(b["Remaining Amount"]??total-paid),history=Array.isArray(b[
