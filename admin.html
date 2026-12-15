@@ -347,6 +347,41 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
     <button class="btn-secondary" id="bottomLogout" onclick="logout()" style="margin:18px 0 28px">🚪 Logout</button>
   </div>
 </div>
+<!-- EARLY LOGIN BOOTSTRAP: runs before Firebase CDN scripts and main application code. -->
+<script>
+(function(){
+  window.login = async function(event){
+    if(event){event.preventDefault();event.stopPropagation();}
+    const msg=document.getElementById('loginMsg');
+    const btn=document.getElementById('adminLoginButton');
+    const show=t=>{if(msg){msg.style.display='block';msg.textContent=t;}};
+    if(btn){btn.disabled=true;btn.textContent='Loading Firebase...';}
+    show('Firebase connection तपासत आहे...');
+    const sdk=[
+      'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js',
+      'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js',
+      'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js'
+    ];
+    try{
+      if(typeof firebase==='undefined' || !firebase.auth || !firebase.firestore){
+        for(const src of sdk){
+          await new Promise((resolve,reject)=>{
+            const tag=document.createElement('script');tag.src=src;tag.async=false;
+            tag.onload=resolve;tag.onerror=()=>reject(new Error('SDK download failed: '+src));
+            document.head.appendChild(tag);
+          });
+        }
+      }
+      if(typeof firebase==='undefined' || !firebase.auth || !firebase.firestore) throw new Error('Firebase SDK load झाला नाही.');
+      show('Firebase SDK उपलब्ध आहे; अॅप सुरू करण्यासाठी पेज Refresh करा.');
+      if(btn){btn.disabled=false;btn.textContent='Refresh Page';btn.onclick=()=>location.reload();}
+    }catch(err){
+      show('Firebase SDK लोड होत नाही: '+(err.message||String(err)));
+      if(btn){btn.disabled=false;btn.textContent='Retry';}
+    }
+  };
+})();
+</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -1716,23 +1751,4 @@ async function confirmPayment(paymentId){
       const total=Number(data["Total Amount"]||0),oldAdvance=Number(data["Advance Amount"]||0),newAdvance=oldAdvance+freshAmount;
       if(!Number.isFinite(freshAmount)||freshAmount<=0)throw new Error("Invalid payment amount.");
       if(total>0&&newAdvance>total)throw new Error("Payment exceeds this booking's remaining amount. Edit the booking total or choose the correct booking.");
-      const history=Array.isArray(data["Payment History"])?data["Payment History"]:[];
-      history.push({amount:freshAmount,date:freshP.date||new Date().toLocaleDateString("en-IN"),method:freshP.method||"-",note:freshP.note||"Customer payment",source:"PendingPaymentApproval",pendingPaymentId:paymentId});
-      transaction.update(bookingRef,{"Advance Amount":newAdvance,"Remaining Amount":Math.max(0,total-newAdvance),"Payment History":history});
-      transaction.update(paymentRef,{status:"Confirmed",linkedBookingId:bookingId,linkedBookingName:bookingName(data),assignedAdminUid:data["Assigned Admin UID"]||auth.currentUser.uid,assignedAdminName:data["Assigned Admin Name"]||adminRoleLabel(),confirmedByAdminUid:auth.currentUser.uid,confirmedAt:firebase.firestore.FieldValue.serverTimestamp()});
-    });
-    await writeAdminActivity("Payment Confirmed",bookingId,{bookingId,amount});
-    alert("Payment confirmed and added to the selected booking!");
-    await loadBookings();
-  }catch(error){alert("Could not confirm payment: "+error.message);}
-}
-async function rejectPayment(paymentId){
-  const reason=prompt("Reason for rejecting (optional):","Payment verification failed");if(reason===null)return;
-  try{await db.collection("PendingPayments").doc(paymentId).update({status:"Rejected",rejectionReason:reason,rejectedAt:firebase.firestore.FieldValue.serverTimestamp()});alert("Payment rejected.");loadPendingPayments();}
-  catch(error){alert("Could not reject payment: "+error.message);}
-}
-
-function selectedPerformanceAdmin(){return effectiveReportAdminFilter("performanceAdminFilter");}
-function adminRoleForReview(review,bookings){
-  const key=String(review.bookingId||review.linkedBookingId||review.orderId||"");
-  if(key){cons
+      const history=Array.isArray(data["Payment History"])?dat
