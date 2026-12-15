@@ -362,8 +362,18 @@ const firebaseConfig={
   appId:"1:129450507612:web:56ede0b1b409478e781599",
   measurementId:"G-QVNH8B3WQR"
 };
+// Keep a working diagnostic click handler even if the Firebase CDN scripts fail to load.
+// The full login handler below replaces this fallback when Firebase is available.
+window.login = function(event){
+  if(event){event.preventDefault();event.stopPropagation();}
+  const msg=document.getElementById("loginMsg");
+  if(msg){
+    msg.style.display="block";
+    msg.textContent="Firebase SDK लोड झाले नाही. firebase-app-compat.js / auth / firestore script नेटवर्कमुळे लोड झाले नाहीत. Internet बदला किंवा थोड्या वेळाने पुन्हा प्रयत्न करा.";
+  }
+};
 if(typeof firebase==="undefined"){
-  alert("Firebase SDK load झाले नाही. Internet connection तपासा आणि पेज पुन्हा उघडा.");
+  console.error("Firebase SDK unavailable: Firebase CDN scripts did not load.");
   throw new Error("Firebase SDK unavailable");
 }
 if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
@@ -1715,9 +1725,4 @@ async function generateAdminPerformanceReport(){
       const value=bs.reduce((n,x)=>n+Number((x.data||{})["Total Amount"]||0),0);
       const paid=bs.reduce((n,x)=>n+Number((x.data||{})["Advance Amount"]||0),0);
       const pending=bs.reduce((n,x)=>n+Math.max(0,Number((x.data||{})["Remaining Amount"]??(Number((x.data||{})["Total Amount"]||0)-Number((x.data||{})["Advance Amount"]||0)))),0);
-      const avg=rs.length?rs.reduce((n,x)=>n+Number(x.rating||0),0)/rs.length:0;
-      return {role,name:reportAdminName(role),bookings:bs.length,value,paid,pending,reviews:rs.length,avg,reviewRows:rs};
-    });
-    const unassignedReviews=reviews.filter(x=>!adminRoleForReview(x,bookingCache));
-    const unassignedBookings=rows.filter(x=>!bookingAdminRole(x.data||{})).length;
-    box.innerHTML=report.map(r=>`<div class="card"><h3>${esc(r.name)}</h3><p>Bookings Accepted: <b>${r.bookings}</b></p><p>Total Booking Value: <b>₹${money(r.value)}</b></p><p>Payments Received: <b>₹${money(r.pa
+      const avg=rs.length?rs.reduce((n,x)=>n+Numbe
