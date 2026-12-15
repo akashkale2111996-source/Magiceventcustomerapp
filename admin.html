@@ -487,32 +487,28 @@ async function login(event){
 window.login=login;
 // Login is handled by the isolated early handler above.
 function logout(){currentAdminRole=null;currentAdminProfile=null;auth.signOut().catch(error=>alert("Logout failed: "+(error.message||error)));}
-auth.onAuthStateChanged(async user=>{
+async function checkAdminPermission(user){
   const loginBox=document.getElementById("loginBox");
   const dashboard=document.getElementById("dashboard");
   const msg=document.getElementById("loginMsg");
-  if(!user){
-    currentAdminRole=null;currentAdminProfile=null;
-    if(loginBox)loginBox.style.display="block";
-    if(dashboard)dashboard.style.display="none";
-    return;
-  }
-  if(adminAccessCheckInProgress)return;
-  adminAccessCheckInProgress=true;
-  if(loginBox)loginBox.style.display="none";
+  const setStatus=(text)=>{if(msg){msg.style.display="block";msg.textContent=text;}};
+  if(loginBox)loginBox.style.display="block";
   if(dashboard)dashboard.style.display="none";
-  if(msg)msg.textContent="Account permissions तपासत आहे...";
+  setStatus("Login यशस्वी. Admin permission तपासत आहे...");
   try{
-    const adminDoc=await db.collection("AdminUsers").doc(user.uid).get();
-    if(!adminDoc.exists)throw new Error("या Login साठी AdminUsers मध्ये नोंद नाही.");
+    // Show a clear error instead of leaving the user on an endless loading screen.
+    const readPromise=db.collection("AdminUsers").doc(user.uid).get();
+    const timeoutPromise=new Promise((_,reject)=>setTimeout(()=>reject(new Error("Firestore मधून AdminUsers माहिती मिळण्यास 15 सेकंदांपेक्षा जास्त वेळ लागला. Internet किंवा Firestore connection तपासा.")),15000));
+    const adminDoc=await Promise.race([readPromise,timeoutPromise]);
+    if(!adminDoc.exists)throw new Error("या Login साठी AdminUsers मध्ये नोंद नाही. Document ID हा Authentication UID असावा.");
     const profile=adminDoc.data()||{};
     const role=String(profile.role||"").toLowerCase();
     const active=profile.active===true;
     const savedEmail=String(profile.email||"").trim().toLowerCase();
     const authEmail=String(user.email||"").trim().toLowerCase();
-    if(!active)throw new Error("हे Admin account सध्या बंद (inactive) आहे.");
+    if(!active)throw new Error("हे Admin account inactive आहे. AdminUsers मध्ये active = true ठेवा.");
     if(savedEmail!==authEmail)throw new Error("AdminUsers मधील Email आणि Login Email जुळत नाही.");
-    if(!["owner","admin1","admin2"].includes(role))throw new Error("Role owner, admin1 किंवा admin2 असणे आवश्यक आहे. जुना staff role बदलून admin1 किंवा admin2 करा.");
+    if(!["owner","admin1","admin2"].includes(role))throw new Error("Role owner, admin1 किंवा admin2 असणे आवश्यक आहे.");
     currentAdminRole=role;currentAdminProfile=profile;
     if(loginBox)loginBox.style.display="none";
     if(dashboard)dashboard.style.display="block";
@@ -523,13 +519,40 @@ auth.onAuthStateChanged(async user=>{
     currentAdminRole=null;currentAdminProfile=null;
     if(dashboard)dashboard.style.display="none";
     if(loginBox)loginBox.style.display="block";
-    const message="Access denied: "+(error.message||error);
-    if(msg)msg.textContent=message;
-    alert(message+"\n\nFirebase Firestore मधील AdminUsers document तपासा. Document ID हा Firebase Authentication UID असावा; email, role आणि active योग्य असावेत.");
-    await auth.signOut();
-  }finally{adminAccessCheckInProgress=false;}
-},error=>{
+    const code=error&&error.code?" ("+error.code+")":"";
+    setStatus("Admin permission तपासता आले नाही"+code+": "+(error.message||error));
+    let retry=document.getElementById("retryAdminPermission");
+    if(!retry&&loginBox){
+      retry=document.createElement("button");
+      retry.type="button";retry.id="retryAdminPermission";retry.textContent="Retry Admin Permission";
+      retry.style.marginTop="8px";
+      const loginButton=document.getElementById("adminLoginButton");
+      if(loginButton)loginButton.insertAdjacentElement("afterend",retry);
+      retry.addEventListener("click",()=>{if(auth.currentUser)checkAdminPermission(auth.currentUser);});
+    }
+  }
+}
+auth.onAuthStateChanged(async user=>{
+  const loginBox=document.getElementById("loginBox");
+  const dashboard=document.getElementById("dashboard");
   const msg=document.getElementById("loginMsg");
+  if(!user){
+    currentAdminRole=null;currentAdminProfile=null;adminAccessCheckInProgress=false;
+    if(loginBox)loginBox.style.display="block";
+    if(dashboard)dashboard.style.display="none";
+    if(msg)msg.textContent="";
+    return;
+  }
+  if(adminAccessCheckInProgress)return;
+  adminAccessCheckInProgress=true;
+  try{await checkAdminPermission(user);}
+  finally{adminAccessCheckInProgress=false;}
+},error=>{
+  const loginBox=document.getElementById("loginBox");
+  const dashboard=document.getElementById("dashboard");
+  const msg=document.getElementById("loginMsg");
+  if(loginBox)loginBox.style.display="block";
+  if(dashboard)dashboard.style.display="none";
   if(msg)msg.textContent="Firebase Auth Error: "+(error.code||"")+" "+(error.message||"");
 });
 function showDashboard(){
@@ -1699,17 +1722,4 @@ async function generateAdminPerformanceReport(){
   const box=document.getElementById("adminPerformanceResult");box.textContent="Report लोड होत आहे...";
   try{
     const filter=selectedPerformanceAdmin(),rows=applyReportAdminFilter(bookingCache,filter);
-    const reviewSnap=await db.collection("Feedback").get();
-    const reviews=reviewSnap.docs.map(d=>({id:d.id,...d.data()}));
-    const groups=["owner","admin1","admin2"].filter(r=>filter==="all"||r===filter);
-    const report=groups.map(role=>{
-      const bs=rows.filter(x=>bookingAdminRole(x.data||{})===role),rs=reviews.filter(x=>adminRoleForReview(x,bookingCache)===role);
-      const value=bs.reduce((n,x)=>n+Number((x.data||{})["Total Amount"]||0),0);
-      const paid=bs.reduce((n,x)=>n+Number((x.data||{})["Advance Amount"]||0),0);
-      const pending=bs.reduce((n,x)=>n+Math.max(0,Number((x.data||{})["Remaining Amount"]??(Number((x.data||{})["Total Amount"]||0)-Number((x.data||{})["Advance Amount"]||0)))),0);
-      const avg=rs.length?rs.reduce((n,x)=>n+Number(x.rating||0),0)/rs.length:0;
-      return {role,name:reportAdminName(role),bookings:bs.length,value,paid,pending,reviews:rs.length,avg,reviewRows:rs};
-    });
-    const unassignedReviews=reviews.filter(x=>!adminRoleForReview(x,bookingCache));
-    const unassignedBookings=rows.filter(x=>!bookingAdminRole(x.data||{})).length;
-    box.innerHTML=report.map(r=>`<div class="card"><h3>${esc(r.name)}</h3><p>Bookings Accepted: <b>${r.bookings}</b></p><p>Total Booking Value: <b>₹${money(r.value)}</b></p><p>Payments Received: <b>₹${money(r.paid)}</b></p><p>Pending Amount: <b>₹${money(r.pending)}</b></p><p>Customer Reviews: <b>${r.reviews}
+    const reviewSnap=await db.collection("Feed
