@@ -347,18 +347,12 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
     <button class="btn-secondary" id="bottomLogout" onclick="logout()" style="margin:18px 0 28px">🚪 Logout</button>
   </div>
 </div>
-<!-- Firebase SDKs load as ordinary blocking scripts; no eval/dynamic script execution. -->
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" onerror="document.getElementById('loginMsg').textContent='Firebase App SDK लोड झाले नाही. Internet तपासा.'"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" onerror="document.getElementById('loginMsg').textContent='Firebase Auth SDK लोड झाले नाही. Internet तपासा.'"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" onerror="document.getElementById('loginMsg').textContent='Firestore SDK लोड झाले नाही. Internet तपासा.'"></script>
+<!-- Firebase SDK: load from cdnjs first, with Google's official CDN as fallback. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.2-20240523185724/firebase-app-compat.min.js" onerror="this.onerror=null;this.src='https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js'"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.2-20240523185724/firebase-auth-compat.min.js" onerror="this.onerror=null;this.src='https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js'"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.2-20240523185724/firebase-firestore-compat.min.js" onerror="this.onerror=null;this.src='https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js'"></script>
+
 <script>
-if(!window.firebase || !firebase.auth || !firebase.firestore){
-  const msg=document.getElementById('loginMsg');
-  const btn=document.getElementById('adminLoginButton');
-  if(msg) msg.textContent='Firebase SDK लोड झाले नाही. Internet तपासा आणि पेज पुन्हा उघडा.';
-  if(btn){btn.disabled=true;btn.textContent='Firebase unavailable';}
-  window.login=function(){if(msg)msg.textContent='Firebase SDK उपलब्ध नाही. Internet तपासा.';};
-} else {
 document.addEventListener("DOMContentLoaded",()=>{const el=document.getElementById("pendingReportMonth");if(el)el.value=new Date().toISOString().slice(0,7);});
 const firebaseConfig={
   apiKey:"AIzaSyDOKaxY_kqS-SGGhVU-DWcerx8wmRYmJxk",
@@ -369,6 +363,20 @@ const firebaseConfig={
   appId:"1:129450507612:web:56ede0b1b409478e781599",
   measurementId:"G-QVNH8B3WQR"
 };
+// Keep a working diagnostic click handler even if the Firebase CDN scripts fail to load.
+// The full login handler below replaces this fallback when Firebase is available.
+window.login = function(event){
+  if(event){event.preventDefault();event.stopPropagation();}
+  const msg=document.getElementById("loginMsg");
+  if(msg){
+    msg.style.display="block";
+    msg.textContent="Firebase SDK लोड झाले नाही. firebase-app-compat.js / auth / firestore script नेटवर्कमुळे लोड झाले नाहीत. Internet बदला किंवा थोड्या वेळाने पुन्हा प्रयत्न करा.";
+  }
+};
+if(typeof firebase==="undefined"){
+  console.error("Firebase SDK unavailable: Firebase CDN scripts did not load.");
+  throw new Error("Firebase SDK unavailable");
+}
 if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore();
 const CLOUDINARY_CLOUD_NAME="wyldftgo";
@@ -463,9 +471,8 @@ async function login(event){
   }
 }
 window.login=login;
-const adminLoginButton=document.getElementById("adminLoginButton");
-if(adminLoginButton)adminLoginButton.addEventListener("click",login);
-// Login is handled by the isolated early handler above.
+// The button uses its inline onclick handler. Do not attach a second click listener,
+// otherwise one tap can trigger two simultaneous Firebase sign-in requests.
 function logout(){currentAdminRole=null;currentAdminProfile=null;auth.signOut().catch(error=>alert("Logout failed: "+(error.message||error)));}
 async function checkAdminPermission(user){
   const loginBox=document.getElementById("loginBox");
@@ -1714,7 +1721,4 @@ async function generateAdminPerformanceReport(){
     const reviews=reviewSnap.docs.map(d=>({id:d.id,...d.data()}));
     const groups=["owner","admin1","admin2"].filter(r=>filter==="all"||r===filter);
     const report=groups.map(role=>{
-      const bs=rows.filter(x=>bookingAdminRole(x.data||{})===role),rs=reviews.filter(x=>adminRoleForReview(x,bookingCache)===role);
-      const value=bs.reduce((n,x)=>n+Number((x.data||{})["Total Amount"]||0),0);
-      const paid=bs.reduce((n,x)=>n+Number((x.data||{})["Advance Amount"]||0),0);
-      const pending=bs.reduce((n,x)=>n+Math.max(0,Number((x.data||{})["Remaining Amount"]??(N
+      const bs=rows.filter(x=>bookingAdminRole(x.data|
