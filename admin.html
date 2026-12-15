@@ -367,8 +367,13 @@ input,button,select{padding:12px;margin:6px 0;width:100%;box-sizing:border-box;b
     btn.disabled=true;btn.textContent="Logging in...";show("Firebase Login सुरू आहे...");
     try{
       if(!firebase.apps.length)firebase.initializeApp(config);
-      await firebase.auth().signInWithEmailAndPassword(email,password);
+      const credential = await firebase.auth().signInWithEmailAndPassword(email,password);
       show("Login यशस्वी. Admin permission तपासत आहे...");
+      // Start the permission check directly after sign-in; do not rely only on
+      // the auth-state observer firing. The shared runner prevents duplicate checks.
+      if (credential && credential.user && typeof window.runAdminPermissionCheck === "function") {
+        await window.runAdminPermissionCheck(credential.user);
+      }
     }catch(err){
       const code=err&&err.code?err.code:"unknown";
       let detail=err&&err.message?err.message:"अज्ञात त्रुटी";
@@ -532,6 +537,16 @@ async function checkAdminPermission(user){
     }
   }
 }
+// One shared entry point for both the Login button and persisted auth sessions.
+window.runAdminPermissionCheck = async function(user){
+  if(!user || adminAccessCheckInProgress) return;
+  adminAccessCheckInProgress = true;
+  try {
+    await checkAdminPermission(user);
+  } finally {
+    adminAccessCheckInProgress = false;
+  }
+};
 auth.onAuthStateChanged(async user=>{
   const loginBox=document.getElementById("loginBox");
   const dashboard=document.getElementById("dashboard");
@@ -544,9 +559,7 @@ auth.onAuthStateChanged(async user=>{
     return;
   }
   if(adminAccessCheckInProgress)return;
-  adminAccessCheckInProgress=true;
-  try{await checkAdminPermission(user);}
-  finally{adminAccessCheckInProgress=false;}
+  await window.runAdminPermissionCheck(user);
 },error=>{
   const loginBox=document.getElementById("loginBox");
   const dashboard=document.getElementById("dashboard");
@@ -1713,13 +1726,4 @@ async function rejectPayment(paymentId){
 
 function selectedPerformanceAdmin(){return effectiveReportAdminFilter("performanceAdminFilter");}
 function adminRoleForReview(review,bookings){
-  const key=String(review.bookingId||review.linkedBookingId||review.orderId||"");
-  if(key){const b=bookings.find(x=>String(x.id)===key);return b?bookingAdminRole(b.data||{}):"";}
-  const explicit=String(review.assignedAdminRole||review.adminRole||"").toLowerCase();
-  return ["owner","admin1","admin2"].includes(explicit)?explicit:"";
-}
-async function generateAdminPerformanceReport(){
-  const box=document.getElementById("adminPerformanceResult");box.textContent="Report लोड होत आहे...";
-  try{
-    const filter=selectedPerformanceAdmin(),rows=applyReportAdminFilter(bookingCache,filter);
-    const reviewSnap=await db.collection("Feed
+  const key=String(review.b
