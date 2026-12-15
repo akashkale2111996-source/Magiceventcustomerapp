@@ -362,19 +362,45 @@ const firebaseConfig={
   appId:"1:129450507612:web:56ede0b1b409478e781599",
   measurementId:"G-QVNH8B3WQR"
 };
-// Keep a working diagnostic click handler even if the Firebase CDN scripts fail to load.
-// The full login handler below replaces this fallback when Firebase is available.
-window.login = function(event){
+// Recovery handler: if the Firebase CDN scripts did not load on first page load,
+// retry loading the three compat SDK files in order, then reload the page once.
+window.login = async function(event){
   if(event){event.preventDefault();event.stopPropagation();}
   const msg=document.getElementById("loginMsg");
-  if(msg){
-    msg.style.display="block";
-    msg.textContent="Firebase SDK लोड झाले नाही. firebase-app-compat.js / auth / firestore script नेटवर्कमुळे लोड झाले नाहीत. Internet बदला किंवा थोड्या वेळाने पुन्हा प्रयत्न करा.";
+  const btn=document.getElementById("adminLoginButton");
+  const setMessage=(value)=>{if(msg){msg.style.display="block";msg.textContent=value;}};
+  if(typeof firebase!=="undefined" && firebase.apps){
+    setMessage("Firebase SDK उपलब्ध आहे. कृपया पेज Refresh करून पुन्हा Login करा.");
+    return;
+  }
+  if(btn){btn.disabled=true;btn.textContent="Loading Firebase...";}
+  setMessage("Firebase SDK पुन्हा लोड करत आहे. कृपया थांबा...");
+  const urls=[
+    "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js",
+    "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js",
+    "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"
+  ];
+  try{
+    for(const src of urls){
+      await new Promise((resolve,reject)=>{
+        const script=document.createElement("script");
+        script.src=src;script.async=false;
+        script.onload=resolve;
+        script.onerror=()=>reject(new Error("Firebase SDK डाउनलोड झाले नाही: "+src));
+        document.head.appendChild(script);
+      });
+    }
+    if(typeof firebase==="undefined" || !firebase.auth || !firebase.firestore) throw new Error("Firebase SDK पूर्ण लोड झाले नाही.");
+    setMessage("Firebase SDK लोड झाले. पेज Refresh करत आहे...");
+    window.location.reload();
+  }catch(error){
+    setMessage("Firebase SDK लोड होत नाही. Mobile Data/Wi-Fi बदला किंवा Chrome मध्ये पेज उघडा. तपशील: "+(error.message||error));
+    if(btn){btn.disabled=false;btn.textContent="Login";}
   }
 };
 if(typeof firebase==="undefined"){
-  console.error("Firebase SDK unavailable: Firebase CDN scripts did not load.");
-  throw new Error("Firebase SDK unavailable");
+  console.error("Firebase SDK unavailable on initial load. Login button can retry SDK loading.");
+  throw new Error("Firebase SDK unavailable on initial load");
 }
 if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore();
@@ -1709,20 +1735,4 @@ async function rejectPayment(paymentId){
 function selectedPerformanceAdmin(){return effectiveReportAdminFilter("performanceAdminFilter");}
 function adminRoleForReview(review,bookings){
   const key=String(review.bookingId||review.linkedBookingId||review.orderId||"");
-  if(key){const b=bookings.find(x=>String(x.id)===key);return b?bookingAdminRole(b.data||{}):"";}
-  const explicit=String(review.assignedAdminRole||review.adminRole||"").toLowerCase();
-  return ["owner","admin1","admin2"].includes(explicit)?explicit:"";
-}
-async function generateAdminPerformanceReport(){
-  const box=document.getElementById("adminPerformanceResult");box.textContent="Report लोड होत आहे...";
-  try{
-    const filter=selectedPerformanceAdmin(),rows=applyReportAdminFilter(bookingCache,filter);
-    const reviewSnap=await db.collection("Feedback").get();
-    const reviews=reviewSnap.docs.map(d=>({id:d.id,...d.data()}));
-    const groups=["owner","admin1","admin2"].filter(r=>filter==="all"||r===filter);
-    const report=groups.map(role=>{
-      const bs=rows.filter(x=>bookingAdminRole(x.data||{})===role),rs=reviews.filter(x=>adminRoleForReview(x,bookingCache)===role);
-      const value=bs.reduce((n,x)=>n+Number((x.data||{})["Total Amount"]||0),0);
-      const paid=bs.reduce((n,x)=>n+Number((x.data||{})["Advance Amount"]||0),0);
-      const pending=bs.reduce((n,x)=>n+Math.max(0,Number((x.data||{})["Remaining Amount"]??(Number((x.data||{})["Total Amount"]||0)-Number((x.data||{})["Advance Amount"]||0)))),0);
-      const avg=rs.length?rs.reduce((n,x)=>n+Numbe
+  if(key){cons
