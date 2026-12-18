@@ -1,0 +1,2165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#7d365a">
+  <title>Magic Events & Decorators</title>
+
+  <style>
+    :root {
+      --wine: #7d365a;
+      --rose: #b45d82;
+      --cream: #fff7f1;
+      --ink: #281923;
+      --gold: #d6a64b;
+      --soft: #f6e8ef;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      padding-bottom: 85px;
+      position: relative;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--cream);
+      color: var(--ink);
+      overflow-x: hidden;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      background: white;
+      box-shadow: 0 2px 12px #0001;
+    }
+
+    .brand {
+      min-width: 0;
+      font-weight: 900;
+      color: var(--wine);
+    }
+
+    .brand small {
+      display: block;
+      font-size: .7rem;
+      color: #765e6a;
+      font-weight: 500;
+    }
+
+    button,
+    .btn {
+      display: inline-block;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 15px;
+      background: var(--wine);
+      color: white;
+      font-weight: 750;
+      cursor: pointer;
+      text-decoration: none;
+      font: inherit;
+    }
+
+    button:active {
+      transform: scale(.98);
+    }
+
+    .secondary {
+      background: var(--soft);
+      color: var(--wine);
+    }
+
+    .gold {
+      background: var(--gold);
+      color: #2b2010;
+    }
+
+    main section {
+      padding: 22px 15px;
+      scroll-margin-top: 75px;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 900px;
+      margin: auto;
+      min-width: 0;
+    }
+
+    .hero {
+      padding: 42px 20px;
+      border-radius: 0 0 26px 26px;
+      background: linear-gradient(135deg, #7d365a, #b45d82);
+      color: white;
+      text-align: center;
+    }
+
+    .hero h1 {
+      margin: 12px 0;
+      font-size: 2rem;
+    }
+
+    .hero p {
+      max-width: 560px;
+      margin: 8px auto;
+    }
+
+    h2 {
+      margin: 4px 0 16px;
+      color: var(--wine);
+    }
+
+    .cards,
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .card {
+      min-width: 0;
+      padding: 10px;
+      border-radius: 16px;
+      background: white;
+      box-shadow: 0 3px 12px #0000000d;
+      overflow: hidden;
+    }
+
+    .service {
+      color: var(--wine);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .gallery img,
+    .card img {
+      width: 100%;
+      height: 110px;
+      border-radius: 10px;
+      object-fit: cover;
+    }
+
+    .gallery .card {
+      padding: 5px;
+      cursor: pointer;
+    }
+
+    .card-title {
+      padding: 9px 3px;
+      color: var(--wine);
+      font-weight: bold;
+    }
+
+    form {
+      display: grid;
+      gap: 11px;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      padding: 16px;
+      border-radius: 16px;
+      background: white;
+      box-shadow: 0 3px 12px #0000000d;
+    }
+
+    label {
+      display: block;
+      min-width: 0;
+      font-size: .9rem;
+      font-weight: 650;
+    }
+
+    input,
+    select,
+    textarea {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      margin-top: 5px;
+      padding: 12px;
+      border: 1px solid #e2cdd8;
+      border-radius: 10px;
+      background: white;
+      font: inherit;
+    }
+
+    textarea {
+      min-height: 90px;
+      resize: vertical;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .status {
+      padding: 10px;
+      border-radius: 10px;
+      background: #f1e5ec;
+      font-size: .9rem;
+      overflow-wrap: anywhere;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: space-around;
+      padding: 8px 3px;
+      background: #fff;
+      box-shadow: 0 -2px 14px #0001;
+    }
+
+    .bottom-nav button {
+      flex: 1;
+      padding: 8px 2px;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--wine);
+      font-size: .68rem;
+    }
+
+    .bottom-nav button.active {
+      background: var(--soft);
+    }
+
+    #account {
+      position: relative;
+      z-index: 2;
+      min-height: 55vh;
+      padding-top: 28px;
+      padding-bottom: 90px;
+      background: rgba(255, 247, 248, .96);
+    }
+
+    #account h2 {
+      margin-top: 0;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: #fff;
+      color: var(--wine);
+    }
+
+    footer {
+      padding: 20px;
+      color: #705a67;
+      text-align: center;
+      font-size: .85rem;
+    }
+
+    .back-btn {
+      width: auto;
+      min-height: 0;
+      margin: 5px 0 12px;
+      padding: 7px 12px;
+      font-size: 14px;
+    }
+
+    #photoPreview {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 15px;
+      background: #000e;
+    }
+
+    .preview-box {
+      width: 100%;
+      max-width: 500px;
+      max-height: 95vh;
+      border-radius: 18px;
+      background: white;
+      overflow: auto;
+    }
+
+    #previewImage {
+      width: 100%;
+      max-height: 65vh;
+      background: #222;
+      object-fit: contain;
+    }
+
+    #splashScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #080b18;
+      overflow: hidden;
+    }
+
+    #splashScreen img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      background-image: url("748604.png.png?v=2");
+      background-position: center;
+      background-repeat: no-repeat;
+      background-size: contain;
+      opacity: .30;
+      pointer-events: none;
+    }
+
+    header,
+    main,
+    footer,
+    .bottom-nav {
+      position: relative;
+      z-index: 2;
+    }
+
+    #editBookingModal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      padding: 20px;
+      background: #0009;
+      overflow: auto;
+    }
+
+    .edit-box {
+      max-width: 500px;
+      margin: 30px auto;
+      padding: 20px;
+      border-radius: 18px;
+      background: white;
+    }
+
+    .edit-box input,
+    .edit-box textarea {
+      margin: 8px 0;
+    }
+
+    @media (min-width: 650px) {
+      .gallery,
+      .cards {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .gallery img,
+      .card img {
+        height: 220px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .row {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      main section {
+        padding-right: 12px;
+        padding-left: 12px;
+      }
+
+      .hero h1 {
+        font-size: 1.65rem;
+      }
+
+      .bottom-nav button {
+        font-size: .62rem;
+      }
+    }
+
+    body:not(.customer-authenticated) header,
+    body:not(.customer-authenticated) main > section:not(#account),
+    body:not(.customer-authenticated) footer,
+    body:not(.customer-authenticated) .bottom-nav {
+      display: none !important;
+    }
+
+    body:not(.customer-authenticated) #account {
+      position: fixed;
+      inset: 0;
+      z-index: 99990;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow-y: auto;
+      padding: 18px 12px;
+      background: linear-gradient(145deg, #7d365a, #b45d82);
+    }
+
+    body:not(.customer-authenticated) #account .wrap {
+      width: 100%;
+      max-width: 460px;
+      margin: auto;
+    }
+
+    body:not(.customer-authenticated) #account h2 {
+      color: white;
+      text-align: center;
+    }
+
+    body:not(.customer-authenticated) #account .card {
+      padding: 20px;
+      border-radius: 20px;
+      box-shadow: 0 16px 45px #250b1b55;
+    }
+
+    body.customer-authenticated #account {
+      display: block;
+    }
+
+  </style>
+</head>
+
+<body>
+  <div id="splashScreen">
+    <img src="748604.png.png?v=2" alt="Magic Events wedding mandap splash">
+  </div>
+
+  <header>
+    <div class="brand">
+      ✨ Magic Events & Decorators
+      <small>Make every moment magical</small>
+    </div>
+    <div style="display:flex;gap:6px"><button class="secondary" onclick="go('account')">👤 Account</button><button class="secondary" onclick="toggleLang()">मराठी</button></div>
+  </header>
+
+  <main>
+    <section id="home">
+      <div class="wrap hero">
+        <p>Weddings • Birthdays • Celebrations</p>
+        <h1>Make Your Moments Magical ✨</h1>
+        <p>Beautiful decorations, memorable celebrations and complete event planning.</p>
+        <button class="gold" onclick="go('booking')">Book Your Event</button>
+        <button class="secondary" onclick="go('services')">Explore Services</button>
+      </div>
+    </section>
+
+    <section id="services">
+      <div class="wrap">
+        <h2>Our Services</h2>
+        <div class="cards" id="serviceCards"></div>
+      </div>
+    </section>
+
+    <section id="gallery">
+      <div class="wrap">
+        <h2>Gallery 🖼️</h2>
+        <div id="galleryUpdateNotice" class="status hidden" style="margin:10px 0;background:#fff7e8;border:1px solid #e5c46a;padding:12px;border-radius:12px"></div>
+        <p>Choose an album to see photos. Select any photo to preview or book.</p>
+        <div class="gallery" id="galleryCards"></div>
+      </div>
+    </section>
+
+
+
+    <section id="booking">
+      <div class="wrap">
+        <h2>Event Booking / Quotation 📝</h2>
+
+        <form id="bookingForm">
+          <div class="row">
+            <label>
+              Customer name
+              <input name="name" required placeholder="Full name">
+            </label>
+
+            <label>
+              Mobile number
+              <input name="phone" required inputmode="tel" maxlength="10" placeholder="10-digit mobile">
+            </label>
+          </div>
+
+          <div class="row">
+            <label>
+              Event type
+              <select name="event" id="eventSelect" required>
+                <option value="">Select event</option>
+                <option>Wedding</option>
+                <option>Wedding Planner</option>
+                <option>Birthday</option>
+                <option>Baby Shower</option>
+                <option>Baby Welcome</option>
+                <option>Name Ceremony</option>
+                <option>Bride Welcome</option>
+                <option>सप्तपदी</option>
+                <option>Fog& Cold pyro</option>
+                <option>Corporate Event</option>
+                <option>Car Decoration</option>
+                <option>🌺 घाणा-बांगड्या कार्यक्रम</option>
+                <option>Catering Services</option>
+                <option>Anchors - Male</option>
+                <option>Anchors - Female</option>
+                <option>Photography - Birthday</option>
+                <option>Photography - Baby Shower</option>
+                <option>Photography - Name Ceremony</option>
+                <option>Photography - Wedding</option>
+                <option>Photography - Pre Wedding</option>
+                <option>Photography - Pre Wedding + Wedding</option>
+                <option>Sound System and Lights</option>
+                <option>Mehendi artist</option>
+                <option>Makeup artist</option>
+                <option>Other</option>
+              </select>
+            </label>
+
+            <label>
+              Event date
+              <input type="date" name="date" required>
+            </label>
+          </div>
+
+          <label>
+            Event location
+            <input name="location" placeholder="Event location">
+          </label>
+
+          <label>
+            Budget / Expected quotation
+            <input name="budget" type="number" min="0" placeholder="₹">
+          </label>
+
+          <label>
+            Additional details
+            <textarea name="details" placeholder="Decoration details, requirements, etc."></textarea>
+          </label>
+
+          <input type="hidden" name="galleryPhotoName" id="galleryPhotoName">
+          <input type="hidden" name="galleryPhotoUrl" id="galleryPhotoUrl">
+          <input type="hidden" name="galleryVideoUrl" id="galleryVideoUrl">
+
+          <div id="selectedPhotoInfo" class="status hidden">
+            <strong>Selected Gallery Photo/Video:</strong>
+            <span id="selectedPhotoText"></span>
+            <button type="button" class="secondary" onclick="clearSelectedPhoto()">Remove Photo/Video</button>
+          </div>
+
+          <button type="submit">Send Booking Enquiry on WhatsApp</button>
+        </form>
+
+        <div id="savedBookings" class="card">
+          <h3>📋 Saved Bookings</h3>
+          <div id="bookingList"></div>
+        </div>
+      </div>
+    </section>
+
+    <div id="photoPreview" class="hidden">
+      <div class="preview-box">
+        <img id="previewImage" src="" alt="Gallery photo">
+        <div style="padding:15px">
+          <h3 id="previewTitle" style="color:#7d365a"></h3>
+          <button onclick="bookThisPhoto()" style="width:100%">📅 Book This Photo</button>
+          <button class="secondary" onclick="shareGalleryPhoto()" style="width:100%;margin-top:8px">📤 Share Photo</button>
+          <button class="secondary" onclick="closePreview()" style="width:100%;margin-top:8px">Close ✖</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="editBookingModal">
+      <div class="edit-box">
+        <h2>✏️ Edit Booking</h2>
+        <input id="editName" placeholder="Customer Name">
+        <input id="editPhone" placeholder="Mobile Number" type="tel">
+        <input id="editEvent" placeholder="Event">
+        <input id="editDate" type="date">
+        <input id="editLocation" placeholder="Location">
+        <input id="editBudget" placeholder="Budget ₹" type="number">
+        <textarea id="editDetails" placeholder="Additional Details"></textarea>
+        <input id="editPhotoName" placeholder="Gallery Photo Name">
+        <input id="editPhotoUrl" placeholder="Gallery Photo Link">
+        <input id="editVideoUrl" placeholder="Gallery Video Link">
+        <button onclick="saveEditedBooking()" style="width:100%;margin-top:10px">💾 Save Changes</button>
+        <button onclick="closeEditBooking()" class="secondary" style="width:100%;margin-top:10px">Cancel</button>
+      </div>
+    </div>
+
+    <section id="payment">
+      <div class="wrap">
+        <h2>💰 Payment Options</h2>
+
+        <div class="card">
+          <h3>Magic Events & Decorators</h3>
+          <p>Advance Payment • UPI Payment</p>
+
+          <div style="text-align:center;padding:15px">
+            <h3>📲 Scan & Pay</h3>
+            <img
+              src="https://api.qrserver.com/v1/create-qr-code/?size=500x500&data=upi%3A%2F%2Fpay%3Fpa%3D9762627656-3%40ybl%26pn%3DMagic%2520Events%2520%2526%2520Decorators%26cu%3DINR"
+              alt="UPI QR Code"
+              style="width:320px;max-width:100%;height:auto;border:1px solid #ddd;border-radius:15px"
+            >
+            <p><b>UPI ID</b></p>
+            <p>9762627656-3@ybl</p>
+          </div>
+
+          <button onclick="payNow()" style="width:100%">💳 Pay Advance</button>
+        </div>
+
+        <div class="card" style="margin-top:15px">
+          <h3>✅ Payment Confirmation</h3>
+
+          <label>Payment Amount (₹)
+            <input id="paymentAmount" type="number" min="1" placeholder="Enter paid amount">
+          </label>
+
+          <label>Customer Name
+            <input id="paymentCustomerName" placeholder="Name as booking">
+          </label>
+
+          <label>Customer Mobile Number
+            <input id="paymentCustomerPhone" type="tel" maxlength="10" placeholder="10-digit booking mobile">
+          </label>
+
+          <label>UTR / Transaction ID
+            <input id="paymentUTR" placeholder="Enter UTR / Transaction ID">
+          </label>
+
+          <label>Payment Method
+            <select id="paymentMethod">
+              <option value="UPI">UPI</option>
+              <option value="Cash">Cash</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+            </select>
+          </label>
+
+          <label>Payment Note
+            <textarea id="paymentNote" placeholder="Payment details (optional)"></textarea>
+          </label>
+
+          <label>Payment Screenshot
+            <input type="file" id="paymentScreenshot" accept="image/*">
+          </label>
+
+          <button onclick="sharePaymentScreenshot()" class="secondary" style="width:100%;margin-top:10px">
+            📷 Share Payment Screenshot
+          </button>
+
+          <button onclick="submitPaymentForApproval()" style="width:100%;margin-top:10px;background:#c99a82">
+            📤 Submit Payment for Admin Approval
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section id="contact">
+      <div class="wrap">
+        <h2>📞 Contact Us</h2>
+        <div class="cards">
+          <div class="card">
+            <h3>Call Us</h3>
+            <a href="tel:9762627656" class="btn">📱 9762627656</a>
+          </div>
+
+          <div class="card">
+            <h3>WhatsApp</h3>
+            <a href="https://wa.me/919762627656" class="btn">💬 WhatsApp Us</a>
+          </div>
+
+          <div class="card">
+            <h3>Other Numbers</h3>
+            <p>7040453659</p>
+            <p>8669262653</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="account">
+      <div class="wrap">
+        <h2>👤 Customer Account</h2>
+        <div class="card" id="accountAuthCard">
+          <p>Create an account with your 10-digit mobile number and password. No OTP is required.</p>
+          <div class="row">
+            <button type="button" id="showRegisterBtn" onclick="showAccountMode('register')">Create Account</button>
+            <button type="button" class="secondary" id="showLoginBtn" onclick="showAccountMode('login')">Login</button>
+          </div>
+          <form id="customerAccountForm">
+            <label id="accountNameLabel">Customer Name<input id="accountName" autocomplete="name" placeholder="Full name"></label>
+            <label>Mobile Number<input id="accountPhone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" placeholder="10-digit mobile number" required></label>
+            <label>Password<input id="accountPassword" type="password" minlength="6" autocomplete="current-password" placeholder="At least 6 characters" required></label>
+            <button type="submit" id="accountSubmitBtn">Create Account</button>
+          </form>
+          <p id="accountMessage" class="status" aria-live="polite">Choose Create Account or Login.</p>
+        </div>
+        <div class="card hidden" id="accountProfileCard" style="margin-top:12px">
+          <h3 id="accountWelcome">Welcome!</h3>
+          <p id="accountProfilePhone"></p>
+          <button type="button" onclick="loadMyBookings()">📋 My Bookings</button>
+          <button type="button" class="secondary" onclick="loadMyPayments()">💰 My Payments</button>
+          <button type="button" class="secondary" onclick="customerLogout()">Logout</button>
+          <div id="myAccountResults" style="margin-top:12px"></div>
+          <div class="card" style="margin-top:14px;background:#fff7f8;border:1px solid #ead5df">
+            <h3>📣 Offers & Updates</h3>
+            <label style="display:flex;gap:9px;align-items:flex-start;font-weight:500">
+              <input id="marketingConsent" type="checkbox" style="width:auto;margin-top:4px">
+              मला Magic Events & Decorators कडून WhatsApp वर ऑफर्स आणि कार्यक्रमांच्या अपडेट्स मिळण्यास संमती आहे.
+            </label>
+            <button type="button" class="secondary" onclick="saveMarketingConsent()">Save Preference</button>
+            <p id="marketingConsentMessage" class="status" aria-live="polite"></p>
+          </div>
+          <div class="card" style="margin-top:14px;background:#fff7f8;border:1px solid #ead5df">
+            <h3>⭐ Feedback & Review</h3>
+            <p>कार्यक्रमाचा अनुभव सांगा. तुमचा अभिप्राय आम्हाला मदत करेल.</p>
+            <label>Rating
+              <select id="customerFeedbackRating"><option value="5">★★★★★ Excellent</option><option value="4">★★★★ Very Good</option><option value="3">★★★ Good</option><option value="2">★★ Needs Improvement</option><option value="1">★ Poor</option></select>
+            </label>
+            <label>Your Review<textarea id="customerFeedbackText" rows="3" maxlength="1000" placeholder="तुमचा अनुभव लिहा..."></textarea></label>
+            <button type="button" onclick="submitCustomerFeedback()">📤 Submit Feedback</button>
+            <p id="customerFeedbackMessage" class="status" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Magic Events & Decorators<br>
+    Wedding • Birthday • Decoration • Catering
+  </footer>
+
+  <nav class="bottom-nav">
+    <button onclick="go('home')" id="nav-home">🏠 Home</button>
+    <button onclick="go('services')" id="nav-services">🎉 Services</button>
+    <button onclick="go('gallery')" id="nav-gallery">🖼 Gallery</button>
+    <button onclick="go('booking')" id="nav-booking">📝 Book</button>
+    <button onclick="go('payment')" id="nav-payment">💰 Pay</button>
+    <button onclick="go('contact')" id="nav-contact">📞 Contact</button>
+    <button onclick="go('account')" id="nav-account">👤 Account</button>
+  </nav>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  
+
+  <script>
+    window.addEventListener("load", () => {
+      setTimeout(() => {
+        const splash = document.getElementById("splashScreen");
+        if (splash) splash.style.display = "none";
+      }, 3000);
+    });
+
+    const customerFirebaseConfig = {
+      apiKey: "AIzaSyDOKaxY_kqS-SGGhVU-DWcerx8wmRYmJxk",
+      authDomain: "magiceventsadmin.firebaseapp.com",
+      projectId: "magiceventsadmin",
+      storageBucket: "magiceventsadmin.firebasestorage.app",
+      messagingSenderId: "129450507612",
+      appId: "1:129450507612:web:56ede0b1b409478e781599"
+    };
+
+    // Firebase is optional for displaying the app and gallery.
+    // If the Firebase script or internet connection is unavailable,
+    // the Gallery and Services should still load normally.
+    let customerDB = null;
+    let customerAuth = null;
+    let accountMode = "register";
+
+    if (window.firebase && typeof firebase.firestore === "function") {
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(customerFirebaseConfig);
+        }
+        customerDB = firebase.firestore();
+        if (typeof firebase.auth === "function") {
+          customerAuth = firebase.auth();
+          customerAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
+            .then(() => customerAuth.onAuthStateChanged(updateCustomerAccountUI))
+            .catch(error => console.error("Auth persistence error:", error));
+        }
+      } catch (error) {
+        console.error("Firebase initialization error:", error);
+      }
+    } else {
+      console.warn("Firebase SDK not loaded. Gallery will still work.");
+    }
+
+    const WHATSAPP_NUMBER = "919762627656";
+    const UPI_ID = "9762627656-3@ybl";
+    const UPI_NAME = "Magic Events & Decorators";
+    const SITE_BASE = "https://akashkale2111996-source.github.io/Magiceventcustomerapp/";
+
+    // Phone + password sign-in uses Firebase Email/Password internally.
+    // The synthetic email is never shown to the customer and no OTP is sent.
+    function phoneLoginEmail(phone) { return phone + "@magicevents.in"; }
+
+    function showAccountMode(mode) {
+      accountMode = mode;
+      const registering = mode === "register";
+      document.getElementById("accountNameLabel").classList.toggle("hidden", !registering);
+      document.getElementById("accountName").required = registering;
+      document.getElementById("accountPassword").autocomplete = registering ? "new-password" : "current-password";
+      document.getElementById("accountSubmitBtn").textContent = registering ? "Create Account" : "Login";
+      document.getElementById("showRegisterBtn").classList.toggle("secondary", !registering);
+      document.getElementById("showLoginBtn").classList.toggle("secondary", registering);
+      document.getElementById("accountMessage").textContent = registering ? "Enter your name, mobile number and password." : "Enter your registered mobile number and password.";
+    }
+
+    function fillBookingCustomerDetails(name, phone) {
+      const form = document.getElementById("bookingForm");
+      if (!form) return;
+      const nameField = form.querySelector('[name="name"]');
+      const phoneField = form.querySelector('[name="phone"]');
+      if (nameField && name) nameField.value = name;
+      if (phoneField && phone) phoneField.value = phone;
+    }
+
+    async function updateCustomerAccountUI(user) {
+      document.body.classList.toggle("customer-authenticated", !!user);
+      const authCard = document.getElementById("accountAuthCard");
+      const profileCard = document.getElementById("accountProfileCard");
+      if (!authCard || !profileCard) return;
+      authCard.classList.toggle("hidden", !!user);
+      profileCard.classList.toggle("hidden", !user);
+      if (user) {
+        const welcome = document.getElementById("accountWelcome");
+        const profileInfo = document.getElementById("accountProfilePhone");
+        welcome.textContent = "Welcome to Magic Events!";
+        profileInfo.textContent = "Loading profile...";
+        if (!customerDB) return;
+        try {
+          const ref = customerDB.collection("Customers").doc(user.uid);
+          const snap = await ref.get();
+          const existing = snap.exists ? snap.data() : {};
+          const phone = existing.phone || (user.email ? user.email.split("@")[0] : "");
+          const name = existing.name || user.displayName || "Customer";
+          // Upsert on every login: backfills existing accounts and updates last-login metadata.
+          await ref.set({
+            uid: user.uid,
+            name,
+            phone,
+            email: user.email || "",
+            createdAt: existing.createdAt || firebase.firestore.FieldValue.serverTimestamp(),
+            lastLoginAt: firebase.firestore.FieldValue.serverTimestamp(),
+            marketingConsent: existing.marketingConsent === true,
+            marketingConsentUpdatedAt: existing.marketingConsentUpdatedAt || null
+          }, { merge: true });
+          welcome.textContent = "Welcome, " + name + "!";
+          profileInfo.textContent = "👤 Name: " + name + "\\n📱 Mobile: " + (phone || "Not available");
+          fillBookingCustomerDetails(name, phone);
+          profileInfo.style.whiteSpace = "pre-line";
+          const consent = document.getElementById("marketingConsent");
+          if (consent) consent.checked = existing.marketingConsent === true;
+        } catch (err) {
+          profileInfo.textContent = "Could not sync profile: " + err.message;
+          console.warn("Customer profile sync error", err);
+        }
+      } else {
+        document.getElementById("myAccountResults").innerHTML = "";
+      }
+    }
+
+    async function saveMarketingConsent() {
+      const user = customerAuth && customerAuth.currentUser;
+      const message = document.getElementById("marketingConsentMessage");
+      if (!user || !customerDB) { message.textContent = "कृपया आधी Login करा."; return; }
+      const checked = document.getElementById("marketingConsent").checked;
+      try {
+        await customerDB.collection("Customers").doc(user.uid).set({
+          marketingConsent: checked,
+          marketingConsentUpdatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          marketingConsentSource: "Customer App"
+        }, { merge: true });
+        message.textContent = checked
+          ? "धन्यवाद! WhatsApp ऑफर्ससाठी तुमची संमती सेव्ह झाली."
+          : "तुमची Marketing संमती बंद केली आहे.";
+      } catch (error) {
+        message.textContent = "Preference सेव्ह झाली नाही: " + error.message;
+      }
+    }
+
+    document.getElementById("customerAccountForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const phone = document.getElementById("accountPhone").value.trim();
+      const password = document.getElementById("accountPassword").value;
+      const name = document.getElementById("accountName").value.trim();
+      const message = document.getElementById("accountMessage");
+      const submit = document.getElementById("accountSubmitBtn");
+      if (!/^\d{10}$/.test(phone)) { message.textContent = "Please enter a valid 10-digit mobile number."; return; }
+      if (password.length < 6) { message.textContent = "Password must contain at least 6 characters."; return; }
+      if (!customerAuth || !customerDB) { message.textContent = "Account service unavailable. Please check internet and Firebase setup."; return; }
+      submit.disabled = true; submit.textContent = "Please wait...";
+      try {
+        const email = phoneLoginEmail(phone);
+        if (accountMode === "register") {
+          if (!name) throw new Error("Please enter your name.");
+          const credential = await customerAuth.createUserWithEmailAndPassword(email, password);
+          await customerDB.collection("Customers").doc(credential.user.uid).set({
+            uid: credential.user.uid, name, phone, email,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+            lastLoginAt: firebase.firestore.FieldValue.serverTimestamp(),
+            marketingConsent: false,
+            marketingConsentUpdatedAt: null
+          }, { merge: true });
+          message.textContent = "Account created successfully! You are logged in.";
+        } else {
+          const credential = await customerAuth.signInWithEmailAndPassword(email, password);
+          const profile = await customerDB.collection("Customers").doc(credential.user.uid).get();
+          await customerDB.collection("Customers").doc(credential.user.uid).set({
+            uid: credential.user.uid,
+            phone,
+            email,
+            lastLoginAt: firebase.firestore.FieldValue.serverTimestamp(),
+            ...(profile.exists ? {} : { name: "Customer", createdAt: firebase.firestore.FieldValue.serverTimestamp(), marketingConsent: false })
+          }, { merge: true });
+          message.textContent = "Login successful!";
+          updateCustomerAccountUI(credential.user);
+        }
+      } catch (error) {
+        const friendly = {"auth/email-already-in-use":"This mobile number is already registered. Please Login.","auth/invalid-credential":"Incorrect mobile number or password.","auth/weak-password":"Password must contain at least 6 characters.","auth/network-request-failed":"Network error. Please try again."};
+        message.textContent = friendly[error.code] || error.message || "Account action failed.";
+      } finally { submit.disabled = false; submit.textContent = accountMode === "register" ? "Create Account" : "Login"; }
+    });
+
+    async function customerLogout() { if (customerAuth) await customerAuth.signOut(); document.getElementById("myAccountResults").innerHTML = ""; }
+
+    async function loadMyBookings() {
+      const target = document.getElementById("myAccountResults");
+      const user = customerAuth && customerAuth.currentUser;
+      if (!user || !customerDB) { target.textContent = "Please login first."; return; }
+      target.textContent = "Loading your bookings...";
+      try {
+        // Firestore Rules allow customers to read only bookings whose
+        // Customer UID matches the signed-in user's UID. Query by that field
+        // only; a phone-number query is denied by the security rules.
+        const bookingsRef = customerDB.collection("Bookings");
+        const bookingSnap = await bookingsRef.where("Customer UID", "==", user.uid).get();
+        const records = bookingSnap.docs.map(doc => ({ id: doc.id, data: doc.data() }));
+        if (!records.length) {
+          target.textContent = "No bookings found for this mobile number. Please confirm you logged in with the same mobile number used for your booking, or contact Magic Events & Decorators.";
+          return;
+        }
+        target.innerHTML = "";
+        records.sort((a, b) => {
+          const av = a.data.createdAt && a.data.createdAt.toMillis ? a.data.createdAt.toMillis() : 0;
+          const bv = b.data.createdAt && b.data.createdAt.toMillis ? b.data.createdAt.toMillis() : 0;
+          return bv - av;
+        });
+        records.forEach(record => {
+          const d = record.data;
+          const card = document.createElement("div");
+          card.className = "card";
+          card.style.marginTop = "10px";
+          const heading = document.createElement("strong");
+          heading.textContent = d["Event type"] || "Event Booking";
+          const status = d["Booking Status"] || "Pending";
+          const statusSteps = ["Pending", "Confirmed", "Decoration Started", "Event Completed"];
+          const statusWrap = document.createElement("div");
+          statusWrap.style.cssText = "margin:12px 0;padding:12px;background:#fff7f8;border:1px solid #ead5df;border-radius:12px;";
+          const statusTitle = document.createElement("div");
+          statusTitle.textContent = "Booking Status: " + status;
+          statusTitle.style.cssText = "font-weight:bold;color:#7d365a;margin-bottom:10px;";
+          statusWrap.appendChild(statusTitle);
+          if (status === "Cancelled") {
+            const cancelled = document.createElement("div");
+            cancelled.textContent = "❌ This booking has been cancelled.";
+            cancelled.style.color = "#a83232";
+            statusWrap.appendChild(cancelled);
+          } else {
+            const progress = document.createElement("div");
+            progress.style.cssText = "display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;";
+            const currentIndex = status === "Completed" ? 3 : statusSteps.indexOf(status);
+            statusSteps.forEach((step, index) => {
+              const item = document.createElement("div");
+              item.style.cssText = "text-align:center;font-size:11px;overflow-wrap:anywhere;";
+              const dot = document.createElement("div");
+              dot.textContent = index <= currentIndex ? "●" : "○";
+              dot.style.cssText = "font-size:20px;color:" + (index <= currentIndex ? "#287c45" : "#b9aab1") + ";";
+              const label = document.createElement("div");
+              label.textContent = step;
+              label.style.color = index <= currentIndex ? "#287c45" : "#75656d";
+              item.append(dot, label);
+              progress.appendChild(item);
+            });
+            statusWrap.appendChild(progress);
+          }
+          const info = document.createElement("p");
+          info.style.whiteSpace = "pre-line";
+          info.textContent = "📅 Date: " + (d["Event Date"] || "Not provided") +
+            "\n📍 Location: " + (d["Event Address"] || "Not provided") +
+            "\nBooking ID: " + record.id;
+          card.append(heading, statusWrap, info);
+
+          if (d["Quotation Status"] === "Sent") {
+            const quote = document.createElement("div");
+            quote.style.cssText = "margin-top:10px;padding:12px;border:1px solid #ead5df;border-radius:12px;background:#fff7f8;";
+            const quoteTitle = document.createElement("strong");
+            const quoteVersion = Number(d["Quotation Version"] || 1);
+            quoteTitle.textContent = "🧾 Digital Quotation · Version " + quoteVersion;
+            const quoteInfo = document.createElement("p");
+            quoteInfo.style.whiteSpace = "pre-line";
+            const total = Number(d["Total Amount"] || 0);
+            const advance = Number(d["Advance Amount"] || 0);
+            const remaining = Number(d["Remaining Amount"] ?? (total - advance));
+            quoteInfo.textContent = "Total Amount: ₹" + total.toLocaleString("en-IN") +
+              "\nAdvance: ₹" + advance.toLocaleString("en-IN") +
+              "\nRemaining: ₹" + remaining.toLocaleString("en-IN") +
+              (d["Quotation Note"] ? "\nDetails: " + d["Quotation Note"] : "");
+            quote.append(quoteTitle, quoteInfo);
+            const quoteResponse = d["Quotation Response"] || "";
+            const quoteStatus = document.createElement("p");
+            quoteStatus.style.cssText = "font-weight:bold;color:#7d365a";
+            quoteStatus.textContent = quoteResponse ? "Your response: " + quoteResponse : "Please review this quotation.";
+            quote.appendChild(quoteStatus);
+            if (!quoteResponse && d["Quotation Status"] === "Sent") {
+              const acceptBtn = document.createElement("button");
+              acceptBtn.type = "button"; acceptBtn.textContent = "✅ Accept Quotation";
+              acceptBtn.onclick = () => respondToQuotation(record.id, "Accepted");
+              const changeBtn = document.createElement("button");
+              changeBtn.type = "button"; changeBtn.className = "secondary"; changeBtn.textContent = "✏️ Request Changes";
+              changeBtn.onclick = () => respondToQuotation(record.id, "Changes Requested");
+              quote.append(acceptBtn, changeBtn);
+            }
+            card.appendChild(quote);
+          }
+
+          const payments = Array.isArray(d["Payment History"]) ? d["Payment History"] : [];
+          if (payments.length) {
+            const receiptBox = document.createElement("div");
+            receiptBox.style.cssText = "margin-top:10px;padding:12px;border:1px solid #ead5df;border-radius:12px;background:#fff;";
+            const receiptTitle = document.createElement("strong");
+            receiptTitle.textContent = "🧾 Payment Receipts";
+            receiptBox.appendChild(receiptTitle);
+            payments.forEach((payment, paymentIndex) => {
+              const receiptRow = document.createElement("div");
+              receiptRow.style.cssText = "padding:8px 0;border-top:1px dashed #ead5df;margin-top:8px;";
+              const receiptText = document.createElement("div");
+              receiptText.textContent = "Receipt " + (paymentIndex + 1) + " • ₹" +
+                Number(payment.amount || 0).toLocaleString("en-IN") + " • " +
+                (payment.date || "-") + " • " + (payment.method || "-");
+              const receiptButton = document.createElement("button");
+              receiptButton.type = "button";
+              receiptButton.className = "secondary";
+              receiptButton.textContent = "📄 View / Save Receipt";
+              receiptButton.onclick = () => openCustomerPaymentReceipt(d, payment, paymentIndex, record.id);
+              receiptRow.append(receiptText, receiptButton);
+              receiptBox.appendChild(receiptRow);
+            });
+            card.appendChild(receiptBox);
+          }
+          target.appendChild(card);
+        });
+      } catch (error) {
+        target.textContent = "Could not load bookings: " + error.message;
+      }
+    }
+
+    function openCustomerPaymentReceipt(booking, payment, index, bookingId) {
+      const receiptNo = "MER-" + String(booking["Customer phone"] || "0000").slice(-4) +
+        "-" + String(index + 1).padStart(3, "0");
+      const safe = value => String(value ?? "").replace(/[&<>"']/g, c =>
+        ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+      const amount = Number(payment.amount || 0);
+      const total = Number(booking["Total Amount"] || 0);
+      const paid = Number(booking["Advance Amount"] || 0);
+      const remaining = Number(booking["Remaining Amount"] ?? (total - paid));
+      const w = window.open("", "_blank");
+      if (!w) { alert("Receipt उघडण्यासाठी Pop-ups allow करा."); return; }
+      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Payment Receipt</title><style>*{box-sizing:border-box}body{font-family:Arial;color:#39252f;padding:12px;margin:0;background:#fff} .receipt{width:100%;max-width:560px;margin:10px auto;border:2px solid #7d365a;border-radius:16px;padding:clamp(14px,4vw,24px)}.brand{text-align:center;padding:4px 0 12px}.brand img{width:88px;height:88px;object-fit:contain;border-radius:12px;display:block;margin:0 auto 10px}.brand h1{margin:0;font-size:clamp(21px,5vw,30px);line-height:1.2;color:#7d365a;letter-spacing:.3px}.brand .tag{font-size:12px;color:#8c747f;margin-top:5px}h2{text-align:center;color:#7d365a;font-size:clamp(18px,4.5vw,23px);margin:12px 0 18px}.line{padding:10px 0;border-bottom:1px dashed #c9a8b7;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;font-size:clamp(13px,3.6vw,16px)}.line span{flex:0 0 38%}.line b{flex:1;text-align:right;overflow-wrap:anywhere}.actions{width:100%;max-width:560px;margin:14px auto}button{width:100%;padding:14px;background:#7d365a;color:white;border:0;border-radius:9px;font-size:16px}@media(min-width:600px){body{padding:24px}}@media print{body{padding:0}.receipt{max-width:100%;margin:0;border:2px solid #7d365a;break-inside:avoid}.actions{display:none}@page{size:auto;margin:10mm}}</style></head><body><div class="receipt"><div class="brand"><img src="https://akashkale2111996-source.github.io/Magiceventcustomerapp/icon-192.png" alt="Magic Events & Decorators Logo" onerror="this.style.display='none'"><h1>MAGIC EVENTS &amp; DECORATORS</h1><div class="tag">Make every moment magical</div></div><h2>PAYMENT RECEIPT</h2><div class="line"><span>Receipt No.</span><b>${safe(receiptNo)}</b></div><div class="line"><span>Booking ID</span><b>${safe(bookingId || "-")}</b></div><div class="line"><span>Customer</span><b>${safe(booking["Customer name"] || "")}</b></div><div class="line"><span>Mobile</span><b>${safe(booking["Customer phone"] || "")}</b></div><div class="line"><span>Event</span><b>${safe(booking["Event type"] || "")}</b></div><div class="line"><span>Payment Date</span><b>${safe(payment.date || "-")}</b></div><div class="line"><span>Method</span><b>${safe(payment.method || "-")}</b></div><div class="line"><span>Amount Received</span><b>₹${amount.toLocaleString("en-IN")}</b></div><div class="line"><span>Total Paid</span><b>₹${paid.toLocaleString("en-IN")}</b></div><div class="line"><span>Remaining</span><b>₹${remaining.toLocaleString("en-IN")}</b></div><p style="text-align:center;color:#7d365a">Thank you for choosing us!</p></div><div class="actions"><button onclick="window.print()">📄 Print / Save as PDF</button></div></body></html>`);
+      w.document.close();
+    }
+
+    async function respondToQuotation(bookingId, response) {
+      if (!customerAuth || !customerAuth.currentUser || !customerDB) { alert("Please login first."); return; }
+      let note = "";
+      if (response === "Changes Requested") {
+        note = prompt("What changes would you like in the quotation?", "") || "";
+        if (!note.trim()) { alert("कृपया बदलांची माहिती लिहा."); return; }
+      } else if (!confirm("Are you sure you want to accept this quotation?")) return;
+      try {
+        const ref = customerDB.collection("Bookings").doc(bookingId);
+        const snap = await ref.get();
+        if (!snap.exists || snap.data()["Customer UID"] !== customerAuth.currentUser.uid) { alert("Booking access could not be verified."); return; }
+        await ref.update({
+          "Quotation Response": response,
+          "Quotation Response Note": note,
+          "Quotation Responded At": firebase.firestore.FieldValue.serverTimestamp()
+        });
+        alert(response === "Accepted" ? "Quotation accepted. Thank you!" : "Your change request was sent to Magic Events & Decorators.");
+        loadMyBookings();
+      } catch (error) { alert("Could not submit quotation response: " + error.message); }
+    }
+
+    async function submitCustomerFeedback() {
+      const user = customerAuth && customerAuth.currentUser;
+      if (!user || !customerDB) { alert("Please login first."); return; }
+      const rating = Number(document.getElementById("customerFeedbackRating").value);
+      const review = document.getElementById("customerFeedbackText").value.trim();
+      const message = document.getElementById("customerFeedbackMessage");
+      if (!review) { message.textContent = "कृपया तुमचा अभिप्राय लिहा."; return; }
+      try {
+        const profileSnap = await customerDB.collection("Customers").doc(user.uid).get();
+        const profile = profileSnap.exists ? profileSnap.data() : {};
+        await customerDB.collection("Feedback").add({
+          customerUid: user.uid,
+          customerName: profile.name || "Customer",
+          customerPhone: profile.phone || (user.email ? user.email.split("@")[0] : ""),
+          rating, review, createdAt: firebase.firestore.FieldValue.serverTimestamp(), status: "New"
+        });
+        document.getElementById("customerFeedbackText").value = "";
+        message.textContent = "धन्यवाद! तुमचा Feedback पाठवला आहे.";
+      } catch (error) { message.textContent = "Feedback पाठवता आला नाही: " + error.message; }
+    }
+
+    async function loadMyPayments() {
+      const target = document.getElementById("myAccountResults");
+      const user = customerAuth && customerAuth.currentUser;
+      if (!user || !customerDB) { target.textContent = "Please login first."; return; }
+      target.textContent = "Loading your payments...";
+      try {
+        const snap = await customerDB.collection("PendingPayments").where("customerUid", "==", user.uid).get();
+        if (snap.empty) { target.textContent = "No payment submissions found for this account."; return; }
+        target.innerHTML = "";
+        snap.forEach(doc => { const d = doc.data(); const item = document.createElement("div"); item.className = "status"; item.style.marginTop = "8px"; item.textContent = "₹" + d.amount + " • " + d.method + " • " + d.status + " • UTR: " + d.utr; target.appendChild(item); });
+      } catch (error) { target.textContent = "Could not load payments: " + error.message; }
+    }
+
+    const services = [
+      ["💍 Wedding Planner", "wedding"],
+      ["🎂 Birthday", "birthday"],
+      ["🤱 Baby Shower", "baby"],
+      ["🍼 Baby Welcome", "welcome"],
+      ["👶 Name Ceremony", "nameCeremony"],
+      ["🚗 Car Decoration", "car"],
+      ["🍽 Catering Services", "catering"],
+      ["🏢 Corporate Events", "corporate"],
+      ["🎤 Anchors & Photographer", "anchors"],
+      ["🔊 Sound System & Lights", "sound"],
+      ["🌿 Mehendi artist", "mehendi"],
+      ["💄 Makeup artist", "makeup"],
+      ["📸 Photography", "photography"]
+    ];
+
+    const albumData = {
+      baby: {
+        title: "👶 Baby Shower",
+        cover: "baby_shower.jpg",
+        images: ["baby_shower.jpg", "baby_welcome.jpg"],
+        videos: ["Baby_Shower_1_compressed.mp4"],
+        event: "Baby Shower"
+      },
+      ghana: {
+        title: "🌺 घाणा-बांगड्या कार्यक्रम",
+        images: ["gallery3.jpg", "gallery4.jpg", "gallery6.jpg"],
+        event: "🌺 घाणा-बांगड्या कार्यक्रम"
+      },
+      birthday: {
+        title: "🎂 Birthday",
+        cover: "birthday.jpg",
+        images: ["birthday.jpg", "gallery7.jpg"],
+        event: "Birthday"
+      },
+      car: {
+        title: "🚗 Car Decoration",
+        cover: "car_decoration.jpg",
+        images: ["car_decoration.jpg", "gallery9.jpg", "gallery10.jpg"],
+        event: "Car Decoration"
+      },
+      wedding: {
+        title: "💍 Wedding Planner",
+        cover: "wedding_stage.jpg",
+        images: ["wedding_stage.jpg", "pre_wedding.jpg"],
+        event: "Wedding"
+      },
+      welcome: {
+        title: "👶 Baby Welcome",
+        cover: "baby_welcome.jpg",
+        images: ["baby_welcome.jpg", "gallery5.jpg"],
+        event: "Baby Welcome"
+      },
+      nameCeremony: {
+        title: "🎉 Name Ceremony",
+        cover: "name_ceremony.jpg",
+        images: ["name_ceremony.jpg"],
+        event: "Name Ceremony"
+      },
+      brideWelcome: {
+        title: "👰 Bride Welcome",
+        cover: "file_000000008db082119fd2810343d3802d.png",
+        images: ["file_000000008db082119fd2810343d3802d.png"],
+        event: "Bride Welcome"
+      },
+      saptapadi: {
+        title: "🌸 सप्तपदी",
+        cover: "saptapadi.jpg.png",
+        images: ["saptapadi.jpg.png"],
+        event: "सप्तपदी"
+      },
+      fogColdPyro: {
+        title: "🎇 Fog Cold Pyro",
+        cover: "a_dramatic_high_production_wedding_event_stage_sc.png",
+        images: ["a_dramatic_high_production_wedding_event_stage_sc.png"],
+        event: "Fog& Cold pyro"
+      },
+      catering: {
+        title: "🍽 Catering Services",
+        cover: "catering.jpg",
+        images: ["catering.jpg"],
+        event: "Catering Services"
+      },
+      corporate: {
+        title: "🏢 Corporate Events",
+        cover: "corporate_event.jpg",
+        images: ["corporate_event.jpg"],
+        event: "Corporate Event"
+      },
+      anchors: {
+        title: "🎤 Anchors",
+        cover: "anchor.jpg",
+        images: ["anchor.jpg"],
+        event: "Anchors",
+        subfolders: {
+          male: {
+            title: "👨 Male Anchor",
+            images: ["gallery5.jpg"],
+            event: "Anchors - Male"
+          },
+          female: {
+            title: "👩 Female Anchor",
+            images: ["gallery5.jpg"],
+            event: "Anchors - Female"
+          }
+        }
+      },
+      sound: {
+        title: "🔊 Sound System and Lights",
+        cover: "file_000000004468821186e8e9e13a2a5611.png",
+        images: ["file_000000004468821186e8e9e13a2a5611.png"],
+        event: "Sound System and Lights"
+      },
+      mehendi: {
+        title: "🌿 Mehendi artist",
+        cover: "file_000000001efc8230a007659348b8256e.png",
+        images: ["file_000000001efc8230a007659348b8256e.png"],
+        event: "Mehendi artist"
+      },
+      makeup: {
+        title: "💄 Makeup artist",
+        cover: "file_0000000022f882119c503aaa6f6a8376.png",
+        images: ["file_0000000022f882119c503aaa6f6a8376.png"],
+        event: "Makeup artist"
+      },
+      photography: {
+        title: "📸 Photography",
+        cover: "file_00000000ec1081faa902f571a693cccf.png",
+        images: ["file_00000000ec1081faa902f571a693cccf.png"],
+        subfolders: {
+          birthday: {
+            title: "🎂 Birthday Photography",
+            images: ["birthday.jpg"],
+            event: "Photography - Birthday"
+          },
+          baby: {
+            title: "👶 Baby Shower Photography",
+            images: ["baby_shower.jpg"],
+            event: "Photography - Baby Shower"
+          },
+          name: {
+            title: "👑 Name Ceremony Photography",
+            images: ["name_ceremony.jpg"],
+            event: "Photography - Name Ceremony"
+          },
+          wedding: {
+            title: "💍 Wedding Photography",
+            images: ["wedding.jpg"],
+            event: "Photography - Wedding"
+          },
+          prewedding: {
+            title: "💑 Pre-Wedding Photography",
+            images: ["pre_wedding.jpg"],
+            event: "Photography - Pre Wedding"
+          },
+          combo: {
+            title: "💒 Pre-Wedding + Wedding Photography",
+            images: ["pre_wedding_wedding.jpg"],
+            event: "Photography - Pre Wedding + Wedding"
+          }
+        }
+      }
+    };
+
+    let currentAlbum = "";
+    let currentFolder = "";
+    let currentPhotoList = [];
+    let currentPhotoTitle = "";
+    let currentPhotoIndex = 0;
+    let currentEditBookingId = null;
+
+    const galleryCards = document.getElementById("galleryCards");
+    const serviceCards = document.getElementById("serviceCards");
+
+    function safeBookings() {
+      try {
+        const value = JSON.parse(localStorage.getItem("magicBookings") || "[]");
+        return Array.isArray(value) ? value : [];
+      } catch (error) {
+        console.error("Booking storage read error:", error);
+        return [];
+      }
+    }
+
+    function saveBookings(bookings) {
+      localStorage.setItem("magicBookings", JSON.stringify(bookings));
+    }
+
+    function imageUrl(file) {
+      if (!file) return "";
+      return file.indexOf("http://") === 0 || file.indexOf("https://") === 0 ? file : SITE_BASE + file;
+    }
+
+    function makeBackButton(label, callback) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.className = "secondary back-btn";
+      button.onclick = (event) => {
+        event.stopPropagation();
+        callback();
+      };
+      return button;
+    }
+
+    function createCard(title, image, callback) {
+      const card = document.createElement("div");
+      card.className = "card";
+
+      const img = document.createElement("img");
+      img.src = imageUrl(image);
+      img.loading = "lazy";
+      img.alt = title;
+
+      const heading = document.createElement("div");
+      heading.className = "card-title";
+      heading.textContent = title;
+
+      card.append(img, heading);
+      card.onclick = callback;
+      return card;
+    }
+
+    function renderServices() {
+      services.forEach(([title, album]) => {
+        const card = document.createElement("div");
+        card.className = "card service";
+        card.textContent = title;
+        card.onclick = () => openAlbum(album);
+        serviceCards.appendChild(card);
+      });
+    }
+
+    let liveGalleryItems = [];
+
+    function normalizeGalleryCategory(value) {
+      return String(value || "Other")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+    }
+
+    function findGalleryAlbumKey(category) {
+      const normalized = normalizeGalleryCategory(category);
+      const aliases = {
+        birthday: "birthday",
+        birthdayparty: "birthday",
+        babyshower: "baby",
+        babywelcome: "welcome",
+        wedding: "wedding",
+        weddingplanner: "wedding",
+        cardecoration: "car",
+        nameceremony: "nameCeremony",
+        mehendi: "mehendi",
+        mehendiartist: "mehendi",
+        makeup: "makeup",
+        makeupartist: "makeup",
+        catering: "catering",
+        cateringservices: "catering",
+        corporate: "corporate",
+        corporateevents: "corporate",
+        anchors: "anchors",
+        soundsystemandlights: "sound",
+        soundsystem: "sound"
+      };
+      if (aliases[normalized]) return aliases[normalized];
+
+      return Object.keys(albumData).find((key) =>
+        normalizeGalleryCategory(albumData[key].event || albumData[key].title) === normalized
+      ) || "";
+    }
+
+    async function loadCustomerGallery() {
+      if (!customerDB) return;
+      try {
+        const snap = await customerDB.collection("Gallery").where("active", "==", true).get();
+        liveGalleryItems = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+        // Put Admin-uploaded photos inside their matching category album,
+        // instead of creating a separate top-level card for every photo.
+        liveGalleryItems.forEach(item => {
+          if (!item.imageUrl) return;
+          const category = item.category || "Other";
+          let albumKey = findGalleryAlbumKey(category);
+
+          if (!albumKey) {
+            albumKey = "customer_" + normalizeGalleryCategory(category);
+            if (!albumData[albumKey]) {
+              albumData[albumKey] = {
+                title: "📁 " + category,
+                cover: item.imageUrl,
+                images: [],
+                event: category
+              };
+            }
+          }
+
+          const album = albumData[albumKey];
+          album.images = Array.isArray(album.images) ? album.images : [];
+          if (!album.images.includes(item.imageUrl)) album.images.push(item.imageUrl);
+          if (!album.cover) album.cover = item.imageUrl;
+        });
+
+        const notice = document.getElementById("galleryUpdateNotice");
+        if (notice) {
+          const recent = liveGalleryItems.filter(x => x.createdAt).sort((a,b) => {
+            const time = v => v && typeof v.toMillis === "function" ? v.toMillis() : (v && v.seconds ? v.seconds*1000 : new Date(v).getTime() || 0);
+            return time(b.createdAt) - time(a.createdAt);
+          })[0];
+          if (recent) {
+            const when = recent.createdAt && typeof recent.createdAt.toDate === "function" ? recent.createdAt.toDate().toLocaleDateString("en-IN") : "";
+            notice.textContent = "🆕 New gallery photos available" + (recent.category ? " in " + recent.category : "") + (when ? " · " + when : "") + ". Explore the Gallery!";
+            notice.classList.remove("hidden");
+          }
+        }
+        renderGalleryFolders();
+      } catch (error) {
+        console.warn("Customer gallery could not load:", error);
+      }
+    }
+
+    function renderGalleryFolders() {
+      currentAlbum = "";
+      currentFolder = "";
+      galleryCards.innerHTML = "";
+
+      Object.keys(albumData).forEach((album) => {
+        const data = albumData[album];
+        const cover = data.cover || data.images?.[0] || "gallery1.jpg";
+        galleryCards.appendChild(
+          createCard(data.title, cover, () => openAlbum(album))
+        );
+      });
+    }
+
+    function openAlbum(album) {
+      const data = albumData[album];
+      if (!data) return;
+
+      go("gallery");
+      currentAlbum = album;
+      currentFolder = "";
+
+      if (data.subfolders) {
+        openPhotographyFolders(album);
+        return;
+      }
+
+      currentPhotoList = data.images || [];
+      currentPhotoTitle = data.title;
+      galleryCards.innerHTML = "";
+      galleryCards.appendChild(
+        makeBackButton("← Back to Gallery", renderGalleryFolders)
+      );
+
+      currentPhotoList.forEach((photo, index) => {
+        galleryCards.appendChild(
+          createCard(
+            currentPhotoTitle + " " + (index + 1),
+            photo,
+            () => showPreview(index)
+          )
+        );
+      });
+
+      (data.videos || []).forEach((video) => {
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const videoUrl = imageUrl(video);
+        const player = document.createElement("video");
+        player.controls = true;
+        player.playsInline = true;
+        player.preload = "metadata";
+        player.style.width = "100%";
+        player.style.height = "200px";
+        player.style.objectFit = "contain";
+
+        const source = document.createElement("source");
+        source.src = videoUrl;
+        source.type = "video/mp4";
+        player.appendChild(source);
+
+        const title = document.createElement("div");
+        title.className = "card-title";
+        title.textContent = "🎥 " + currentPhotoTitle + " Video";
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.style.width = "100%";
+        button.textContent = "📅 Book This Video";
+        button.onclick = () => bookThisVideo(videoUrl, album);
+
+        card.append(player, title, button);
+        galleryCards.appendChild(card);
+      });
+    }
+
+    function openPhotographyFolders(album) {
+      go("gallery");
+      currentAlbum = album;
+      currentFolder = "";
+      galleryCards.innerHTML = "";
+      galleryCards.appendChild(
+        makeBackButton("← Back to Gallery", renderGalleryFolders)
+      );
+
+      Object.keys(albumData[album].subfolders).forEach((folder) => {
+        const data = albumData[album].subfolders[folder];
+        galleryCards.appendChild(
+          createCard(
+            data.title,
+            data.images[0],
+            () => openPhotographyFolderPhotos(album, folder)
+          )
+        );
+      });
+    }
+
+    function openPhotographyFolderPhotos(album, folderName) {
+      const folder = albumData[album]?.subfolders?.[folderName];
+      if (!folder) return;
+
+      go("gallery");
+      currentAlbum = album;
+      currentFolder = folderName;
+      currentPhotoList = folder.images || [];
+      currentPhotoTitle = folder.title;
+      galleryCards.innerHTML = "";
+
+      galleryCards.appendChild(
+        makeBackButton(
+          "← Back to Photography",
+          () => openPhotographyFolders(album)
+        )
+      );
+
+      currentPhotoList.forEach((photo, index) => {
+        galleryCards.appendChild(
+          createCard(
+            currentPhotoTitle + " " + (index + 1),
+            photo,
+            () => showPreview(index)
+          )
+        );
+      });
+    }
+
+    function showPreview(index) {
+      currentPhotoIndex = index;
+      const photo = currentPhotoList[index];
+      if (!photo) return;
+
+      document.getElementById("previewImage").src = imageUrl(photo);
+      document.getElementById("previewTitle").textContent =
+        currentPhotoTitle + " " + (index + 1);
+
+      const preview = document.getElementById("photoPreview");
+      preview.classList.remove("hidden");
+      preview.style.display = "flex";
+    }
+
+    function closePreview() {
+      const preview = document.getElementById("photoPreview");
+      preview.style.display = "none";
+      preview.classList.add("hidden");
+    }
+
+    function setEventValue(eventName) {
+      const select = document.getElementById("eventSelect");
+      const option = [...select.options].find(
+        (item) => item.value === eventName || item.text === eventName
+      );
+      select.value = option ? option.value : "Other";
+    }
+
+    function bookThisPhoto() {
+      const photo = currentPhotoList[currentPhotoIndex];
+      if (!photo) return;
+
+      const name = currentPhotoTitle + " " + (currentPhotoIndex + 1);
+      document.getElementById("galleryPhotoName").value = name;
+      document.getElementById("galleryPhotoUrl").value = imageUrl(photo);
+      document.getElementById("galleryVideoUrl").value = "";
+      document.getElementById("selectedPhotoText").textContent = name;
+      document.getElementById("selectedPhotoInfo").classList.remove("hidden");
+
+      let eventName = albumData[currentAlbum]?.event || "Other";
+
+      if (currentAlbum === "photography") {
+        eventName =
+          albumData.photography.subfolders[currentFolder]?.event || "Other";
+      }
+
+      setEventValue(eventName);
+      closePreview();
+      go("booking");
+    }
+
+    function bookThisVideo(url, album) {
+      document.getElementById("galleryPhotoName").value = "";
+      document.getElementById("galleryPhotoUrl").value = "";
+      document.getElementById("galleryVideoUrl").value = url;
+      document.getElementById("selectedPhotoInfo").classList.remove("hidden");
+      document.getElementById("selectedPhotoText").textContent =
+        "🎥 Video Booking: " + url;
+
+      setEventValue(albumData[album]?.event || "Other");
+      go("booking");
+    }
+
+    function clearSelectedPhoto() {
+      ["galleryPhotoName", "galleryPhotoUrl", "galleryVideoUrl"].forEach((id) => {
+        document.getElementById(id).value = "";
+      });
+
+      document.getElementById("selectedPhotoInfo").classList.add("hidden");
+      document.getElementById("selectedPhotoText").textContent = "";
+    }
+
+    async function shareGalleryPhoto() {
+      const photo = currentPhotoList[currentPhotoIndex];
+      if (!photo) return;
+
+      const url = imageUrl(photo);
+
+      try {
+        if (navigator.share) {
+          await navigator.share({
+            title: "Magic Events & Decorators",
+            text: currentPhotoTitle,
+            url
+          });
+        } else {
+          await navigator.clipboard.writeText(url);
+          alert("Photo link copied!");
+        }
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          alert("Sharing unavailable. Photo link: " + url);
+        }
+      }
+    }
+
+    function go(id) {
+      if (id === "booking" && customerAuth && customerAuth.currentUser && customerDB) {
+        const user = customerAuth.currentUser;
+        customerDB.collection("Customers").doc(user.uid).get().then((snap) => {
+          const profile = snap.exists ? snap.data() : {};
+          fillBookingCustomerDetails(profile.name || user.displayName || "",
+            profile.phone || (user.email ? user.email.split("@")[0] : ""));
+        }).catch((error) => console.warn("Could not prefill booking details:", error));
+      }
+      const section = document.getElementById(id);
+      if (!section) return;
+
+      section.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
+
+      document.querySelectorAll(".bottom-nav button").forEach((button) => {
+        button.classList.remove("active");
+      });
+
+      const activeButton = document.getElementById("nav-" + id);
+      if (activeButton) activeButton.classList.add("active");
+    }
+
+    function toggleLang() {
+      alert("मराठी माहिती लवकरच उपलब्ध होईल 🙏");
+    }
+
+    function saveBookingRecord(record) {
+      const bookings = safeBookings();
+
+      record.id = Date.now();
+      record.createdAt = new Date().toLocaleString();
+      record.status = "Pending";
+
+      bookings.push(record);
+      saveBookings(bookings);
+      return record;
+    }
+
+    function updateBookingStatus(id, status) {
+      const bookings = safeBookings();
+      const booking = bookings.find((item) => String(item.id) === String(id));
+      if (!booking) return;
+
+      booking.status = status;
+      saveBookings(bookings);
+      showSavedBookings();
+    }
+
+    async function showSavedBookings() {
+      const list = document.getElementById("bookingList");
+      const bookings = safeBookings();
+
+      if (!bookings.length) {
+        list.textContent = "No bookings saved yet.";
+        return;
+      }
+
+      // Refresh each saved card's status from the same Firestore booking
+      // document that the Admin App updates.
+      if (customerDB) {
+        await Promise.all(bookings.map(async (booking) => {
+          if (!booking.firestoreBookingId) return;
+          try {
+            const doc = await customerDB.collection("Bookings")
+              .doc(booking.firestoreBookingId).get();
+            if (doc.exists) {
+              booking.status = doc.data()["Booking Status"] || "Pending";
+            }
+          } catch (error) {
+            console.warn("Saved booking status refresh failed:", error);
+          }
+        }));
+        saveBookings(bookings);
+      }
+
+      list.innerHTML = "";
+
+      bookings.forEach((booking, index) => {
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const title = document.createElement("strong");
+        title.textContent = (index + 1) + ". " + (booking.name || "");
+
+        const details = document.createElement("div");
+        details.textContent =
+          "📞 " + (booking.phone || "") +
+          "\n🎉 " + (booking.event || "") +
+          "\n📌 Status: " + (booking.status || "Pending") +
+          "\n📅 " + (booking.date || "") +
+          "\n📍 " + (booking.location || "") +
+          "\n💰 " + (booking.budget || "") +
+          "\n📝 " + (booking.details || "");
+        details.style.whiteSpace = "pre-line";
+        details.style.overflowWrap = "anywhere";
+
+        const edit = document.createElement("button");
+        edit.className = "secondary";
+        edit.style.width = "100%";
+        edit.style.marginTop = "8px";
+        edit.textContent = "✏️ Edit Booking";
+        edit.onclick = () => editBooking(booking.id);
+
+        const remove = document.createElement("button");
+        remove.style.width = "100%";
+        remove.style.marginTop = "10px";
+        remove.style.background = "#b00020";
+        remove.textContent = "🗑️ Delete Booking";
+        remove.onclick = () => deleteBooking(booking.id);
+
+        card.append(title, details, edit, remove);
+        list.appendChild(card);
+      });
+    }
+
+    function deleteBooking(id) {
+      if (!confirm("Delete this booking?")) return;
+
+      const bookings = safeBookings().filter(
+        (booking) => String(booking.id) !== String(id)
+      );
+
+      saveBookings(bookings);
+      showSavedBookings();
+    }
+
+    function editBooking(id) {
+      const booking = safeBookings().find(
+        (item) => String(item.id) === String(id)
+      );
+      if (!booking) return;
+
+      document.getElementById("editName").value = booking.name || "";
+      document.getElementById("editPhone").value = booking.phone || "";
+      document.getElementById("editEvent").value = booking.event || "";
+      document.getElementById("editDate").value = booking.date || "";
+      document.getElementById("editLocation").value = booking.location || "";
+      document.getElementById("editBudget").value = booking.budget || "";
+      document.getElementById("editDetails").value = booking.details || "";
+      document.getElementById("editPhotoName").value = booking.photoName || "";
+      document.getElementById("editPhotoUrl").value = booking.photoUrl || "";
+      document.getElementById("editVideoUrl").value = booking.videoUrl || "";
+
+      currentEditBookingId = id;
+      document.getElementById("editBookingModal").style.display = "block";
+    }
+
+    function saveEditedBooking() {
+      const bookings = safeBookings();
+      const booking = bookings.find(
+        (item) => String(item.id) === String(currentEditBookingId)
+      );
+      if (!booking) return;
+
+      booking.name = document.getElementById("editName").value.trim();
+      booking.phone = document.getElementById("editPhone").value.trim();
+      booking.event = document.getElementById("editEvent").value.trim();
+      booking.date = document.getElementById("editDate").value;
+      booking.location = document.getElementById("editLocation").value.trim();
+      booking.budget = document.getElementById("editBudget").value;
+      booking.details = document.getElementById("editDetails").value.trim();
+      booking.photoName = document.getElementById("editPhotoName").value.trim();
+      booking.photoUrl = document.getElementById("editPhotoUrl").value.trim();
+      booking.videoUrl = document.getElementById("editVideoUrl").value.trim();
+
+      if (!/^\d{10}$/.test(booking.phone)) {
+        alert("Enter a valid 10-digit mobile number.");
+        return;
+      }
+
+      saveBookings(bookings);
+      showSavedBookings();
+
+      let message =
+        "✨ MAGIC EVENTS & DECORATORS ✨\n\n" +
+        "📝 BOOKING UPDATED\n\n" +
+        "👤 Name: " + booking.name + "\n" +
+        "📱 Phone: " + booking.phone + "\n" +
+        "🎉 Event: " + booking.event + "\n" +
+        "📅 Date: " + booking.date + "\n" +
+        "📍 Location: " + (booking.location || "Not mentioned") + "\n" +
+        "💰 Budget: " + (booking.budget || "Not mentioned") + "\n" +
+        "📝 Details: " + (booking.details || "Not mentioned");
+
+      if (booking.photoName) message += "\n🖼 Selected Photo: " + booking.photoName;
+      if (booking.photoUrl) message += "\n📷 Gallery Photo Link: " + booking.photoUrl;
+      if (booking.videoUrl) message += "\n🎥 Video Link: " + booking.videoUrl;
+
+      window.open(
+        "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(message),
+        "_blank"
+      );
+
+      closeEditBooking();
+      alert("Booking updated successfully!");
+    }
+
+    function closeEditBooking() {
+      document.getElementById("editBookingModal").style.display = "none";
+    }
+
+    document.getElementById("bookingForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!customerAuth || !customerAuth.currentUser) { alert("Please login to book an event."); document.getElementById("account").scrollIntoView(); return; }
+
+      const form = event.currentTarget;
+      const data = new FormData(form);
+
+      let name = (data.get("name") || "").trim();
+      let phone = (data.get("phone") || "").trim();
+      const signedInUser = customerAuth.currentUser;
+      try {
+        const profileSnap = await customerDB.collection("Customers").doc(signedInUser.uid).get();
+        if (profileSnap.exists) {
+          const profile = profileSnap.data();
+          name = profile.name || name;
+          phone = profile.phone || phone;
+          fillBookingCustomerDetails(name, phone);
+        }
+      } catch (profileError) {
+        console.warn("Could not refresh customer details before booking:", profileError);
+      }
+      const eventName = data.get("event") || "";
+      const date = data.get("date") || "";
+      const location = data.get("location") || "Not mentioned";
+      const budget = data.get("budget") || "Not mentioned";
+      const details = data.get("details") || "Not mentioned";
+      const photoName = data.get("galleryPhotoName") || "";
+      const photoUrl = data.get("galleryPhotoUrl") || "";
+      const videoUrl = data.get("galleryVideoUrl") || "";
+
+      if (!/^\d{10}$/.test(phone)) {
+        alert("Please enter a valid 10-digit mobile number.");
+        return;
+      }
+
+      const message =
+        "✨ MAGIC EVENTS & DECORATORS ✨\n\n" +
+        "📋 NEW BOOKING ENQUIRY\n\n" +
+        "👤 Name: " + name + "\n" +
+        "📱 Phone: " + phone + "\n" +
+        "🎉 Event: " + eventName + "\n" +
+        "📅 Date: " + date + "\n" +
+        "📍 Location: " + location + "\n" +
+        "💰 Budget: " + budget + "\n" +
+        "📝 Details: " + details +
+        (photoName ? "\n🖼 Selected Photo: " + photoName : "") +
+        (photoUrl ? "\n📷 Gallery Photo Link: " + photoUrl : "") +
+        (videoUrl ? "\n🎥 Video Link: " + videoUrl : "") +
+        "\n\nThank you! 🙏";
+
+      let firestoreBookingId = "";
+      try {
+        if (!customerDB) {
+          throw new Error("Booking service unavailable. Check your internet connection and try again.");
+        }
+
+        const bookingDoc = await customerDB.collection("Bookings").add({
+          "Customer name": name,
+          "Customer phone": phone,
+          "Event type": eventName,
+          "Event Date": date,
+          "Event Address": location,
+          "Customer Budget": budget,
+          "Total Amount": 0,
+          "Advance Amount": 0,
+          "Remaining Amount": 0,
+          "Payment History": [],
+          "Booking Status": "Pending",
+          "Additional Details": details,
+          "Gallery Photo Name": photoName,
+          "Gallery Photo URL": photoUrl,
+          "Gallery Video URL": videoUrl,
+          "Customer UID": customerAuth && customerAuth.currentUser ? customerAuth.currentUser.uid : "",
+          "Assigned Admin UID": "",
+          "Assigned Admin Name": "",
+          "Assigned Admin Role": "",
+          "Assignment Status": "Pending",
+          "Denied By Admin UIDs": [],
+          "Created At": firebase.firestore.FieldValue.serverTimestamp()
+        });
+        firestoreBookingId = bookingDoc.id;
+      } catch (error) {
+        console.error("Firestore booking save error:", error);
+        alert("Booking Admin App मध्ये पाठवता आली नाही: " + error.message + "\nकृपया पुन्हा प्रयत्न करा. WhatsApp enquiry पाठवलेली नाही.");
+        return;
+      }
+
+      const savedRecord = saveBookingRecord({
+        name,
+        phone,
+        event: eventName,
+        date,
+        location,
+        budget,
+        details,
+        photoName,
+        photoUrl,
+        videoUrl,
+        firestoreBookingId
+      });
+
+      showSavedBookings();
+      alert("तुमची Booking Admin कडे पाठवली आहे! Booking ID: " + firestoreBookingId);
+
+      window.open(
+        "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(message),
+        "_blank"
+      );
+    });
+
+    async function sharePaymentScreenshot() {
+      const utr = document.getElementById("paymentUTR").value.trim();
+      const file = document.getElementById("paymentScreenshot").files[0];
+
+      if (!utr) {
+        alert("Please enter Transaction ID / UTR.");
+        return;
+      }
+
+      if (!file) {
+        alert("Please select payment screenshot.");
+        return;
+      }
+
+      const message =
+        "💰 PAYMENT CONFIRMATION\n\n" +
+        "Magic Events & Decorators\n" +
+        "UPI ID: " + UPI_ID + "\n" +
+        "Transaction ID: " + utr + "\n" +
+        "Payment screenshot attached.\nThank you! 🙏";
+
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            title: "Payment Confirmation",
+            text: message,
+            files: [file]
+          });
+        } else {
+          alert("This phone/browser cannot share screenshot and text together.");
+        }
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          alert("Sharing failed. Please try again.");
+        }
+      }
+    }
+
+    async function submitPaymentForApproval() {
+      const user = customerAuth && customerAuth.currentUser;
+      if (!user || !customerDB) {
+        alert("Please login to submit payment.");
+        document.getElementById("account").scrollIntoView();
+        return;
+      }
+
+      const amount = Number(document.getElementById("paymentAmount").value);
+      const utr = document.getElementById("paymentUTR").value.trim();
+      const method = document.getElementById("paymentMethod").value;
+      const note = document.getElementById("paymentNote").value.trim();
+      const customerName = document.getElementById("paymentCustomerName").value.trim();
+      const customerPhone = document.getElementById("paymentCustomerPhone").value.trim();
+
+      if (!Number.isFinite(amount) || amount <= 0) {
+        alert("Please enter a valid payment amount.");
+        return;
+      }
+      if (!utr || !customerName || !/^\d{10}$/.test(customerPhone)) {
+        alert("Enter UTR, customer name and valid 10-digit booking mobile number.");
+        return;
+      }
+
+      const button = document.querySelector(
+        'button[onclick="submitPaymentForApproval()"]'
+      );
+      if (button) {
+        button.disabled = true;
+        button.textContent = "Submitting...";
+      }
+
+      try {
+        // Only search bookings belonging to the signed-in customer.
+        const matchingBookings = await customerDB.collection("Bookings")
+          .where("Customer UID", "==", user.uid)
+          .where("Customer phone", "==", customerPhone)
+          .get();
+
+        if (matchingBookings.empty) {
+          throw new Error("या मोबाइल नंबरसाठी तुमची Booking सापडली नाही. Booking मधील मोबाइल नंबर तपासा.");
+        }
+
+        let selectedBooking;
+        if (matchingBookings.size === 1) {
+          selectedBooking = matchingBookings.docs[0];
+        } else {
+          const choices = matchingBookings.docs.map((doc, index) => {
+            const data = doc.data();
+            return (index + 1) + ". " + (data["Event type"] || "Event") +
+              " | " + (data["Event Date"] || "Date not set") +
+              " | ID: " + doc.id;
+          }).join("\n");
+
+          const answer = prompt(
+            "ही Payment कोणत्या Booking साठी आहे? क्रमांक निवडा:\n\n" + choices
+          );
+          if (answer === null) return;
+          const selectedIndex = Number(answer) - 1;
+          if (!Number.isInteger(selectedIndex) ||
+              selectedIndex < 0 ||
+              selectedIndex >= matchingBookings.docs.length) {
+            throw new Error("चुकीचा Booking क्रमांक निवडला.");
+          }
+          selectedBooking = matchingBookings.docs[selectedIndex];
+        }
+
+        const bookingData = selectedBooking.data();
+        if (bookingData["Customer UID"] !== user.uid) {
+          throw new Error("Booking ownership could not be verified.");
+        }
+
+        const assignedAdminUid = bookingData["Assigned Admin UID"] || "";
+
+        await customerDB.collection("PendingPayments").add({
+          amount,
+          utr,
+          method,
+          note,
+          customerName,
+          customerPhone,
+          customerUid: user.uid,
+          linkedBookingId: selectedBooking.id,
+          assignedAdminUid,
+          status: "Pending",
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        alert(
+          "Payment submitted successfully! Waiting for Admin Approval 🙏\n" +
+          "Booking ID: " + selectedBooking.id
+        );
+      } catch (error) {
+        console.error("Payment submission error:", error);
+        alert("Payment submission failed: " + error.message);
+      } finally {
+        if (button) {
+          button.disabled = false;
+          button.textContent = "📤 Submit Payment for Admin Approval";
+        }
+      }
+    }
+
+    function payNow() {
+      const url =
+        "upi://pay?pa=" + encodeURIComponent(UPI_ID) +
+        "&pn=" + encodeURIComponent(UPI_NAME) +
+        "&cu=INR";
+
+      window.location.href = url;
+    }
+
+    renderServices();
+    renderGalleryFolders();
+    loadCustomerGallery();
+    showSavedBookings();
+    go("home");
+  </script>
+</body>
+</html>
